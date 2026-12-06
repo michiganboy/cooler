@@ -144,5 +144,22 @@
   "Confirm deletion": "أكّد الحذف",
   "Delete": "احذف",
   "Untitled GIF": "صورة GIF بلا اسم",
-  "Delete “%1” from Saved GIFs?": "هل تريد حذف «%1» من صور GIF المحفوظة؟"
+  "Delete “%1” from Saved GIFs?": "هل تريد حذف «%1» من صور GIF المحفوظة؟",
+  "Live temperature gauge": "مقياس حرارة مباشر",
+  "Generating with your Omarchy agent…": "جارٍ الإنشاء باستخدام وكيل Omarchy…",
+  "Select a default agent in Omarchy first.": "اختر أولاً وكيلاً افتراضياً في Omarchy.",
+  "Cooler cannot run this Omarchy agent in the background.": "يتعذر على Cooler تشغيل وكيل Omarchy هذا في الخلفية.",
+  "The selected agent’s command could not be started.": "تعذر بدء أمر الوكيل المحدد.",
+  "The agent stopped before finishing. Check its sign-in and available tools.": "توقف الوكيل قبل الانتهاء. تحقق من تسجيل الدخول والأدوات المتاحة.",
+  "The agent did not return a usable result. Check that it has the tools for this output.": "لم يُرجع الوكيل نتيجة قابلة للاستخدام. تحقق من توفر الأدوات المطلوبة.",
+  "Generate with AI": "أنشئ بالذكاء الاصطناعي",
+  "Still image": "صورة ثابتة",
+  "Animated GIF": "صورة GIF متحركة",
+  "Your agent designs a gauge. Cooler supplies the live temperature.": "يصمم وكيلك المقياس. يعرض Cooler درجة الحرارة الحالية.",
+  "Uses your Omarchy agent’s image or video tools.": "يستخدم أدوات الصور أو الفيديو لدى وكيل Omarchy.",
+  "Describe the LCD visual": "صِف ما تريد عرضه على الشاشة",
+  "Generate": "أنشئ",
+  "%1 · Generate an LCD visual": "%1 · أنشئ محتوى للشاشة",
+  "Generated GIF": "صورة GIF مولّدة",
+  "Bubblewrap is required to run an agent in Cooler.": "يلزم Bubblewrap لتشغيل وكيل داخل Cooler."
 }

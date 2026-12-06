@@ -14,6 +14,8 @@ Item {
     required property color outline
     required property color backing
     readonly property bool showingImage: media.toString().length > 0
+    property var gauge: ({})
+    property real gaugeFraction: 0
     property int orientation: 0
     property real zoom: 1
     property real panX: 0
@@ -40,7 +42,7 @@ Item {
         Rectangle {
             id: sourceFrame
             anchors.fill: parent
-            color: "black"
+            color: root.gauge.background || "black"
             clip: true
             rotation: root.orientation
 
@@ -51,6 +53,43 @@ Item {
                 width: root.mediaRect.width * sourceFrame.width / 480
                 height: root.mediaRect.height * sourceFrame.height / 480
                 sourceComponent: root.animated ? animatedMedia : stillMedia
+            }
+
+            Canvas {
+                id: gaugeArc
+                anchors.fill: parent
+                visible: !!root.gauge.start
+                onVisibleChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: root
+                    function onGaugeChanged() { gaugeArc.requestPaint() }
+                    function onGaugeFractionChanged() { gaugeArc.requestPaint() }
+                }
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.clearRect(0, 0, width, height)
+                    if (!root.gauge.start)
+                        return
+                    const start = Math.PI / 2 + 0.325
+                    const span = 2 * Math.PI - 0.65
+                    const radius = width * 207 / 480
+                    ctx.lineWidth = width * 26 / 480
+                    ctx.strokeStyle = root.gauge.track
+                    ctx.beginPath()
+                    ctx.arc(width / 2, height / 2, radius, start, start + span)
+                    ctx.stroke()
+                    const gradient = ctx.createLinearGradient(0, height, width, 0)
+                    gradient.addColorStop(0, root.gauge.start)
+                    gradient.addColorStop(1, root.gauge.end)
+                    ctx.strokeStyle = gradient
+                    ctx.beginPath()
+                    ctx.arc(width / 2, height / 2, radius, start,
+                            start + span * Math.max(0, Math.min(1, root.gaugeFraction)))
+                    ctx.stroke()
+                }
             }
 
             ColumnLayout {

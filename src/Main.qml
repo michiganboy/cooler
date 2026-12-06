@@ -50,12 +50,17 @@ ApplicationWindow {
     readonly property int lcdIndex: channels.findIndex(channel => channel.key === lcd.key)
     property int lcdDraftMode: -1
     readonly property int lcdMode: lcdDraftMode >= 0 ? lcdDraftMode : lcd.lcdMode === undefined ? 0 : lcd.lcdMode
+    readonly property var lcdGauge: lcdMode === 100
+        ? (lcdDraftMode === 100 && backend.lcdDesign.start ? backend.lcdDesign : lcd.lcdArc || ({})) : ({})
+    readonly property real gaugeTemperature: lcdGauge.sensor === 0 ? backend.cpu
+        : lcdGauge.sensor === 1 ? (lcd.gpuTemperature ?? -1) : (lcd.temperature ?? -1)
     readonly property bool editingLcdImage: lcdMode === 10 && backend.lcdMediaSize.width > 0
     readonly property var lcdModes: [
         { id: 0, name: qsTr("Coolant temperature") }, { id: 1, name: qsTr("Pump speed") },
         { id: 2, name: qsTr("CPU temperature") }, { id: 3, name: qsTr("GPU temperature") },
         { id: 4, name: qsTr("Combined") }, { id: 6, name: qsTr("CPU and GPU temperature") },
-        { id: 9, name: qsTr("Clock") }, { id: 10, name: qsTr("Image or GIF") }
+        { id: 9, name: qsTr("Clock") }, { id: 10, name: qsTr("Image or GIF") },
+        { id: 100, name: qsTr("Live temperature gauge") }
     ]
     onLcdIndexChanged: lcdDraftMode = -1
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
@@ -79,7 +84,7 @@ ApplicationWindow {
         { id: "gpu-temperature", name: qsTr("GPU temperature") },
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
     ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
-    readonly property bool typing: giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
+    readonly property bool typing: aiDialog.opened || giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces the picker models. Keep them stable while a menu is open.
     readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
         || fanPicker.popup.visible || lcdPicker.popup.visible || lcdModePicker.popup.visible
@@ -197,6 +202,10 @@ ApplicationWindow {
 
     Connections {
         target: backend
+        function onLcdDesignChanged() {
+            win.lcdDraftMode = 100
+        }
+
         function onLcdMediaChanged() {
             win.lcdDraftMode = 10
             lcdPreview.resetFraming()
@@ -227,6 +236,7 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.close() }
     Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
+    Shortcut { sequence: "A"; enabled: win.section === 2 && !win.typing && !win.menuOpen && !help.opened; onActivated: aiDialog.open() }
     Shortcut { sequence: "G"; enabled: win.section === 2 && !win.typing && !help.opened && win.lcdIndex >= 0 && !backend.busy; onActivated: giphyDialog.open() }
     Shortcut { sequence: "D"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 2 }
     Shortcut { sequence: "F"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 1 }
@@ -624,11 +634,23 @@ ApplicationWindow {
                             case "rendering": return qsTr("Preparing LCD image…")
                             case "imageSize": return qsTr("The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.")
                             case "ffmpeg": return qsTr("FFmpeg is needed to prepare images for the LCD.")
+                            case "aiGenerating": return qsTr("Generating with your Omarchy agent…")
+                            case "aiNoAgent": return qsTr("Select a default agent in Omarchy first.")
+                            case "aiUnsupported": return qsTr("Cooler cannot run this Omarchy agent in the background.")
+                            case "aiMissingSandbox": return qsTr("Bubblewrap is required to run an agent in Cooler.")
+                            case "aiMissingCli": return qsTr("The selected agent’s command could not be started.")
+                            case "aiFailed": return qsTr("The agent stopped before finishing. Check its sign-in and available tools.")
+                            case "aiNoOutput": return qsTr("The agent did not return a usable result. Check that it has the tools for this output.")
                             case "render": return qsTr("Could not prepare this image for the LCD.")
                             }
                             return ""
                         }
                         visible: text.length > 0
+                    }
+                    LcdAction {
+                        visible: backend.status === "aiGenerating"
+                        text: qsTr("Cancel")
+                        onClicked: backend.cancelLcdGeneration()
                     }
 
                     ColumnLayout {
@@ -1111,10 +1133,13 @@ ApplicationWindow {
                                 leftInset: 0
                                 rightInset: 0
                                 enabled: win.lcdIndex >= 0 && !backend.busy
-                                    && (win.editingLcdImage || lcdModePicker.currentIndex >= 0 && win.lcdMode !== 10)
+                                    && (win.editingLcdImage || (win.lcdMode === 100 ? !!backend.lcdDesign.start && win.lcdDraftMode === 100
+                                        : lcdModePicker.currentIndex >= 0 && win.lcdMode !== 10))
                                 onClicked: {
                                     if (win.editingLcdImage)
                                         backend.applyLcdImage(win.lcdIndex, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY)
+                                    else if (win.lcdMode === 100)
+                                        backend.applyLcdDesign(win.lcdIndex)
                                     else
                                         backend.display(win.lcdIndex, win.lcdMode)
                                 }
@@ -1155,6 +1180,8 @@ ApplicationWindow {
                                         editable: win.editingLcdImage
                                         orientation: (win.lcd.lcdRotation || 0) * 90
                                         mediaRect: editable ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 480, 480)
+                                        gauge: win.lcdGauge
+                                        gaugeFraction: win.gaugeTemperature / (win.lcdGauge.sensor === 2 ? 60 : 100)
                                         outline: win.lineColor
                                         backing: win.panelColor
                                         property date clock: new Date()
@@ -1166,6 +1193,8 @@ ApplicationWindow {
                                             onTriggered: lcdPreview.clock = new Date()
                                         }
                                         readingLabel: {
+                                            if (win.lcdMode === 100 && win.lcdGauge.start)
+                                                return [qsTr("CPU temperature"), qsTr("GPU temperature"), qsTr("Coolant temperature")][win.lcdGauge.sensor]
                                             if (win.lcdMode === 10 && !win.editingLcdImage)
                                                 return qsTr("Choose an image or GIF")
                                             const mode = win.lcdModes.find(item => item.id === win.lcdMode)
@@ -1179,6 +1208,7 @@ ApplicationWindow {
                                             case 3: return win.temperature(win.lcd.gpuTemperature)
                                             case 4: return win.temperature(win.lcd.temperature)
                                             case 6: return win.temperature(backend.cpu) + "\n" + win.temperature(win.lcd.gpuTemperature)
+                                            case 100: return win.lcdGauge.start ? win.temperature(win.gaugeTemperature) : ""
                                             case 9: return clock.toLocaleTimeString(Qt.locale(translator.language), Locale.ShortFormat)
                                             default: return ""
                                             }
@@ -1201,6 +1231,11 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 text: qsTr("Add GIPHY GIF")
                                                 onClicked: giphyDialog.open()
+                                            }
+                                            LcdAction {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Generate with AI")
+                                                onClicked: aiDialog.open()
                                             }
                                             RowLayout {
                                                 Layout.fillWidth: true
@@ -1253,6 +1288,60 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: aiDialog
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(540, win.width - 40)
+        padding: 22
+        modal: true
+        focus: true
+        onOpened: aiPrompt.forceActiveFocus()
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: qsTr("Generate with AI") }
+            Picker {
+                id: aiKind
+                Layout.fillWidth: true
+                model: [qsTr("Still image"), qsTr("Animated GIF"), qsTr("Live temperature gauge")]
+            }
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: aiKind.currentIndex === 2 ? qsTr("Your agent designs a gauge. Cooler supplies the live temperature.")
+                    : qsTr("Uses your Omarchy agent’s image or video tools.")
+            }
+            TextField {
+                id: aiPrompt
+                Layout.fillWidth: true
+                placeholderText: qsTr("Describe the LCD visual")
+                maximumLength: 2000
+                onAccepted: if (generateLcdAction.enabled) generateLcdAction.clicked()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                LcdAction { text: qsTr("Cancel"); onClicked: aiDialog.close() }
+                LcdAction {
+                    id: generateLcdAction
+                    text: qsTr("Generate")
+                    primary: true
+                    enabled: aiPrompt.text.trim().length > 0 && !backend.busy
+                    onClicked: {
+                        backend.generateLcd(["image", "gif", "dashboard"][aiKind.currentIndex], aiPrompt.text)
+                        aiDialog.close()
                     }
                 }
             }
@@ -1697,6 +1786,7 @@ ApplicationWindow {
             Label { text: qsTr("%1 · Open cooling").arg("F") }
             Label { text: qsTr("%1 · Open LCD").arg("D") }
             Label { text: qsTr("%1 · Open GIPHY on LCD").arg("G") }
+            Label { text: qsTr("%1 · Generate an LCD visual").arg("A") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }
             Label { text: qsTr("%1 · Close window").arg("Q") }

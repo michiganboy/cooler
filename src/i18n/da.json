@@ -144,5 +144,22 @@
   "Confirm deletion": "Bekræft sletning",
   "Delete": "Slet",
   "Untitled GIF": "GIF uden navn",
-  "Delete “%1” from Saved GIFs?": "Slet “%1” fra Gemte GIF’er?"
+  "Delete “%1” from Saved GIFs?": "Slet “%1” fra Gemte GIF’er?",
+  "Live temperature gauge": "Live-temperaturmåler",
+  "Generating with your Omarchy agent…": "Genererer med din Omarchy-agent…",
+  "Select a default agent in Omarchy first.": "Vælg først en standardagent i Omarchy.",
+  "Cooler cannot run this Omarchy agent in the background.": "Cooler kan ikke køre denne Omarchy-agent i baggrunden.",
+  "The selected agent’s command could not be started.": "Den valgte agents kommando kunne ikke startes.",
+  "The agent stopped before finishing. Check its sign-in and available tools.": "Agenten stoppede før tid. Tjek login og tilgængelige værktøjer.",
+  "The agent did not return a usable result. Check that it has the tools for this output.": "Agenten returnerede intet brugbart resultat. Tjek, at den har de nødvendige værktøjer.",
+  "Generate with AI": "Generér med AI",
+  "Still image": "Stillbillede",
+  "Animated GIF": "Animeret GIF",
+  "Your agent designs a gauge. Cooler supplies the live temperature.": "Din agent designer måleren. Cooler leverer den aktuelle temperatur.",
+  "Uses your Omarchy agent’s image or video tools.": "Bruger din Omarchy-agents billed- eller videoværktøjer.",
+  "Describe the LCD visual": "Beskriv motivet til LCD-skærmen",
+  "Generate": "Generér",
+  "%1 · Generate an LCD visual": "%1 · Generér et LCD-motiv",
+  "Generated GIF": "Genereret GIF",
+  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap kræves for at køre en agent i Cooler."
 }

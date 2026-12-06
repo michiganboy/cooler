@@ -12,6 +12,7 @@
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QScopeGuard>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -172,6 +173,54 @@ class CoolerTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void validatesGeneratedGaugeAndHeadlessCommands() {
+        const QJsonObject request{{"sensor", "gpu"}, {"background", "#000000"}, {"track", "#555555"},
+                                  {"start", "#0088ff"}, {"end", "#45aaff"}};
+        const auto gauge = Backend::parseLcdDesign(QJsonDocument(request).toJson());
+        QCOMPARE(gauge.value("sensor").toInt(), 1);
+        QCOMPARE(gauge.value("background").toString(), QString("#000000"));
+        auto invalid = request;
+        invalid.insert("start", "not a color");
+        QVERIFY(Backend::parseLcdDesign(QJsonDocument(invalid).toJson()).isEmpty());
+        QVERIFY(Backend::lcdAgentCommand("codex").contains("exec"));
+        QCOMPARE(Backend::lcdAgentCommand("claude"), QStringList({"claude", "-p", "--no-session-persistence"}));
+        QCOMPARE(Backend::lcdAgentCommand("opencode"), QStringList({"opencode", "run"}));
+        QVERIFY(Backend::lcdAgentCommand("unknown").isEmpty());
+    }
+
+    void generatesLcdVisualsThroughIsolatedAgent() {
+        if (!qEnvironmentVariableIsSet("COOLER_TEST_AGENT_ISOLATION"))
+            QSKIP("Enable when Bubblewrap namespaces are available.");
+        QTemporaryDir fixtures;
+        QVERIFY(fixtures.isValid());
+        const auto omarchy = fixtures.filePath("omarchy");
+        const auto pi = fixtures.filePath("pi");
+        QVERIFY(write(omarchy, "#!/bin/sh\nprintf 'pi\\n'\n"));
+        QVERIFY(write(pi, "#!/bin/sh\n"
+            "case \"$*\" in\n"
+            "  *lcd.gif*) printf '%s' 'R0lGODlhAQABAPAAAP8AAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAKAAAACwAAAAAAQABAAACAkQBACH5BAAoAAAALAAAAAABAAEAgAAA/wAAAAICRAEAOw==' | base64 -d > lcd.gif ;;\n"
+            "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
+            "esac\n"));
+        for (const auto &binary : {omarchy, pi})
+            QVERIFY(QFile::setPermissions(binary, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+        const auto originalPath = qgetenv("PATH");
+        auto restorePath = qScopeGuard([&] { qputenv("PATH", originalPath); });
+        qputenv("PATH", QFile::encodeName(fixtures.path()) + ':' + originalPath);
+
+        Backend backend(QUrl(), nullptr, fixtures.filePath("saved"));
+        backend.generateLcd("dashboard", "A blue GPU gauge");
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), QString());
+        QCOMPARE(backend.lcdDesign().value("sensor").toInt(), 1);
+
+        backend.generateLcd("gif", "A sample animation");
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), QString());
+        QVERIFY(backend.lcdMediaAnimated());
+        QCOMPARE(backend.savedGifs().size(), 1);
+    }
 
     void framesLcdMediaAndRecognizesGiphyLinks() {
         QCOMPARE(Backend::fitLcdMedia(QSize(640, 320), 1, 0, 0), QRect(0, 120, 480, 240));

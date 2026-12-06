@@ -147,5 +147,22 @@
   "Confirm deletion": "Confirm deletion",
   "Delete": "Delete",
   "Untitled GIF": "Untitled GIF",
-  "Delete “%1” from Saved GIFs?": "Delete “%1” from Saved GIFs?"
+  "Delete “%1” from Saved GIFs?": "Delete “%1” from Saved GIFs?",
+  "Live temperature gauge": "Live temperature gauge",
+  "Generating with your Omarchy agent…": "Generating with your Omarchy agent…",
+  "Select a default agent in Omarchy first.": "Select a default agent in Omarchy first.",
+  "Cooler cannot run this Omarchy agent in the background.": "Cooler cannot run this Omarchy agent in the background.",
+  "The selected agent’s command could not be started.": "The selected agent’s command could not be started.",
+  "The agent stopped before finishing. Check its sign-in and available tools.": "The agent stopped before finishing. Check its sign-in and available tools.",
+  "The agent did not return a usable result. Check that it has the tools for this output.": "The agent did not return a usable result. Check that it has the tools for this output.",
+  "Generate with AI": "Generate with AI",
+  "Still image": "Still image",
+  "Animated GIF": "Animated GIF",
+  "Your agent designs a gauge. Cooler supplies the live temperature.": "Your agent designs a gauge. Cooler supplies the live temperature.",
+  "Uses your Omarchy agent’s image or video tools.": "Uses your Omarchy agent’s image or video tools.",
+  "Describe the LCD visual": "Describe the LCD visual",
+  "Generate": "Generate",
+  "%1 · Generate an LCD visual": "%1 · Generate an LCD visual",
+  "Generated GIF": "Generated GIF",
+  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap is required to run an agent in Cooler."
 }

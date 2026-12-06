@@ -12,12 +12,15 @@
 #include <QObject>
 #include <QVariantList>
 
+class QProcess;
+
 class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList giphyResults MEMBER m_giphyResults NOTIFY giphyChanged)
     Q_PROPERTY(QString giphyStatus MEMBER m_giphyStatus NOTIFY giphyChanged)
     Q_PROPERTY(bool giphyReady READ giphyReady NOTIFY giphyChanged)
     Q_PROPERTY(QVariantList savedGifs READ savedGifs NOTIFY savedGifsChanged)
+    Q_PROPERTY(QVariantMap lcdDesign READ lcdDesign NOTIFY lcdDesignChanged)
     Q_PROPERTY(double cpu READ cpu NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
@@ -59,6 +62,12 @@ public:
     Q_INVOKABLE bool saveGif(const QString &name, double zoom, double x, double y);
     Q_INVOKABLE QVariantMap openSavedGif(const QString &id);
     Q_INVOKABLE bool removeSavedGif(const QString &id);
+    QVariantMap lcdDesign() const { return m_lcdDesign; }
+    static QStringList lcdAgentCommand(const QString &agent);
+    static QVariantMap parseLcdDesign(const QByteArray &data);
+    Q_INVOKABLE void generateLcd(const QString &kind, const QString &prompt);
+    Q_INVOKABLE void cancelLcdGeneration();
+    Q_INVOKABLE void applyLcdDesign(int channel);
     Q_INVOKABLE void chooseLcdImage();
     Q_INVOKABLE void downloadGiphy(const QString &link, const QString &title);
     bool giphyReady() const { return !m_giphyKey.isEmpty(); }
@@ -70,6 +79,7 @@ public:
 
 signals:
     void changed();
+    void lcdDesignChanged();
     void fanCurveChanged();
     void lcdMediaChanged();
     void giphyChanged();
@@ -87,6 +97,13 @@ private:
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
     void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
                         const std::shared_ptr<QTemporaryDir> &staging);
+    void resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt);
+    void runLcdAgent(const QString &agent, const QString &kind, const QString &prompt, const QString &accountHome = {});
+    void completeLcdGeneration(const QString &status);
+    QProcess *m_lcdAgent = nullptr;
+    bool m_lcdAgentCancelled = false;
+    QVariantMap m_lcdDesign;
+    std::unique_ptr<QTemporaryDir> m_generatedMedia;
     QString m_savedGifPath;
     QString m_savedGifId;
     QString m_giphyKey;

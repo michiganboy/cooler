@@ -156,6 +156,22 @@ QUrl appliedLcdImage(const QDir &directory, const QString &name) {
 
 void Backend::loadChannels(const QJsonObject &devices) {
     QVariantList channels;
+    QVariantMap arc;
+    QFile arcProfile(QDir(m_lcdImageDirectory).filePath("../arc.json"));
+    if (arcProfile.open(QIODevice::ReadOnly)) {
+        const auto profile = QJsonDocument::fromJson(arcProfile.read(4096)).object();
+        const QStringList sensors{"cpu", "gpu", "coolant"};
+        const int sensor = profile.value("sensor").toInt(-1);
+        if (sensor >= 0 && sensor < sensors.size()) {
+            const auto color = [&profile](const QString &key) {
+                const auto value = profile.value(key).toObject();
+                return QColor(value.value("red").toInt(), value.value("green").toInt(), value.value("blue").toInt()).name();
+            };
+            const QJsonObject design{{"sensor", sensors.at(sensor)}, {"background", color("background")},
+                {"track", color("borderColor")}, {"start", color("startColor")}, {"end", color("endColor")}};
+            arc = parseLcdDesign(QJsonDocument(design).toJson(QJsonDocument::Compact));
+        }
+    }
     static const QRegularExpression serialPattern("^[a-zA-Z0-9]{1,64}$");
     int hubNumber = 0;
     for (auto hub = devices.begin(); hub != devices.end(); ++hub) {
@@ -214,7 +230,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 {"override", override.toVariantMap()},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
-                {"lcdMode", lcdMode}, {"lcdImage", lcdImage},
+                {"lcdMode", lcdMode}, {"lcdImage", lcdImage}, {"lcdArc", arc},
                 {"lcdImageAnimated", lcdImage.path().endsWith(".gif", Qt::CaseInsensitive)},
                 {"lcdRotation", deviceProfile.value("LCDRotations").toObject().value(channelKey).toInt(0)},
                 {"gpuTemperature", gpuTemperature > 0 ? gpuTemperature : -1},

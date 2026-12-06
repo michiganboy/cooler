@@ -20,8 +20,15 @@ The top bar reads Linux's CPU sensor every five seconds while visible. The app r
 | L | Open Lighting |
 | D | Open LCD |
 | G | Open GIPHY from the LCD tab |
+| A | Generate a visual from the LCD tab |
 | ? | Show keyboard shortcuts |
 | Q | Close the window |
+
+## AI visuals
+
+Open **LCD → Generate with AI** or press **A** on the LCD tab. Cooler reads the default agent from Omarchy at the start of each job. It supports headless commands for Codex, Claude Code, Pi, OpenCode, GitHub Copilot CLI, Cursor Agent, Grok Build, Gemini CLI, and Antigravity. Sign in and configure tools in the agent itself. Cooler uses a private temporary Bubblewrap workspace and copies only supported agent account and configuration files into it for the duration of a job. No provider key is saved by Cooler. The generated preview requires **Apply to LCD** before it is sent to the display.
+
+Still images require an image-generation tool in the selected agent. Fully animated GIFs require a video or animation generation tool. For a live temperature gauge, the agent returns a palette and chooses a CPU, GPU, or coolant sensor. Applying it configures the hardware service’s built-in Arc profile so the temperature continues to update after Cooler closes.
 
 ## One bundle
 
