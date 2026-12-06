@@ -1333,7 +1333,7 @@ ApplicationWindow {
                                 }
                             }
                         }
-                        Button {
+                        AbstractButton {
                             id: deleteGifIcon
                             objectName: "deleteSavedGif"
                             anchors.top: parent.top
@@ -1349,15 +1349,13 @@ ApplicationWindow {
                             ToolTip.text: qsTr("Delete")
                             contentItem: Label {
                                 text: deleteGifIcon.text
-                                color: theme.foreground
+                                color: deleteGifIcon.hovered || deleteGifIcon.visualFocus ? theme.accent : "white"
+                                style: Text.Outline
+                                styleColor: "black"
                                 font.pixelSize: 23
+                                font.bold: true
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                radius: width / 2
-                                color: theme.background
-                                border.color: deleteGifIcon.hovered || deleteGifIcon.visualFocus ? theme.accent : win.lineColor
                             }
                             onClicked: {
                                 confirmGifDeletion.gifId = savedTile.modelData.id
