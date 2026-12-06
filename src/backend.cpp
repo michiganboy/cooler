@@ -16,6 +16,15 @@
 #include <utility>
 
 namespace {
+QString profileColor(const QJsonObject &color) {
+    const int red = color.value("red").toInt(-1);
+    const int green = color.value("green").toInt(-1);
+    const int blue = color.value("blue").toInt(-1);
+    if (red < 0 || red > 255 || green < 0 || green > 255 || blue < 0 || blue > 255)
+        return {};
+    return QColor(red, green, blue).name();
+}
+
 QByteArray read(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.read(64).trimmed() : QByteArray();
@@ -122,6 +131,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
             return entry.toObject().value("AIO").toBool();
         });
         QStringList effects;
+        QVariantMap palettes;
         for (const auto &mode : hubData.value("RGBModes").toArray()) {
             const auto name = mode.toString();
             // Per-LED and external probe profiles require setup beyond the effect itself.
@@ -129,6 +139,12 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 || (name == "liquid-temperature" && !hasPump))
                 continue;
             effects.append(name);
+            const auto effect = profiles.value(name).toObject();
+            palettes.insert(name, QVariantMap{
+                {"first", profileColor(effect.value("start").toObject())},
+                {"middle", profileColor(effect.value("middle").toObject())},
+                {"last", profileColor(effect.value("end").toObject())}
+            });
         }
         for (const auto &entry : entries) {
             const auto item = entry.toObject();
@@ -148,7 +164,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
                                startColor.value("blue").toInt());
             channels.append(QVariantMap{
                 {"color", override.value("Enabled").toBool() && color.isValid() ? color.name() : QString("#ffffff")},
-                {"key", hub.key() + "/" + QString::number(id)}, {"effects", effects},
+                {"key", hub.key() + "/" + QString::number(id)}, {"effects", effects}, {"palettes", palettes},
                 {"override", override.toVariantMap()},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},

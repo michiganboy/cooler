@@ -347,6 +347,20 @@ private slots:
         QTRY_VERIFY(!popup->property("visible").toBool());
         QTRY_VERIFY(refreshes > beforeMenu);
 
+        auto *firstPreview = item(window->contentItem(), "lightingMonitor/HubOne/1");
+        auto *secondPreview = item(window->contentItem(), "lightingMonitor/HubTwo/2");
+        QVERIFY(firstPreview && secondPreview);
+        QVERIFY(window->setProperty("lightingTarget", "hub/HubOne"));
+        QVERIFY(window->setProperty("effectId", "wave"));
+        QCOMPARE(firstPreview->property("previewEffect").toString(), QString("wave"));
+        QCOMPARE(secondPreview->property("previewEffect").toString(), QString("off"));
+        auto *previewLed = item(window->contentItem(), "lightingMonitor/HubOne/1/led");
+        QVERIFY(previewLed);
+        const auto initialLedColor = previewLed->property("color").value<QColor>();
+        QTRY_VERIFY(firstPreview->property("previewTime").toDouble() > 0.0);
+        QTRY_VERIFY(previewLed->property("color").value<QColor>() != initialLedColor);
+        QVERIFY(window->setProperty("lightingTarget", "all"));
+
         QString effect;
         QVERIFY(QMetaObject::invokeMethod(picker, "textAt", Q_RETURN_ARG(QString, effect), Q_ARG(int, 1)));
         QCOMPARE(effect, QString("Theme accent"));
@@ -354,6 +368,9 @@ private slots:
         QCOMPARE(window->property("effectId").toString(), QString("theme-accent"));
         const auto accent = theme.accent();
         QCOMPARE(window->property("previewColor").value<QColor>(), accent);
+        QCOMPARE(firstPreview->property("first").value<QColor>(), accent);
+        QCOMPARE(secondPreview->property("first").value<QColor>(), accent);
+        QCOMPARE(previewLed->property("color").value<QColor>(), accent);
         QTRY_VERIFY(!backend.busy());
         writes.clear();
         QVERIFY(QMetaObject::invokeMethod(window, "applyLighting"));
@@ -377,6 +394,7 @@ private slots:
         auto *runningFan = item(window->contentItem(), "fanMonitor/HubOne/1");
         auto *stoppedFan = item(window->contentItem(), "fanMonitor/HubTwo/2");
         QVERIFY(runningFan && stoppedFan);
+        QCOMPARE(firstPreview->property("spinSpeed").toDouble(), runningFan->property("spinSpeed").toDouble());
         QCOMPARE(runningFan->property("speedText").toString(), QString("1,234 RPM"));
         QCOMPARE(stoppedFan->property("speedText").toString(), QString("0 RPM"));
         QVERIFY(runningFan->property("running").toBool());
