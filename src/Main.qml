@@ -299,6 +299,7 @@ ApplicationWindow {
             width: control.width
             highlighted: control.highlightedIndex === index
             required property int index
+            objectName: control.objectName + "/row/" + index
             contentItem: Label {
                 text: option.modelData.menuName || option.modelData.name
                 font.bold: option.modelData.kind === "group"
@@ -1296,6 +1297,7 @@ ApplicationWindow {
 
     Popup {
         id: aiDialog
+        objectName: "aiDialog"
         anchors.centerIn: Overlay.overlay
         width: Math.min(540, win.width - 40)
         padding: 22
@@ -1314,13 +1316,20 @@ ApplicationWindow {
             Heading { text: qsTr("Generate with AI") }
             Picker {
                 id: aiKind
+                objectName: "aiKind"
                 Layout.fillWidth: true
-                model: [qsTr("Still image"), qsTr("Animated GIF"), qsTr("Live temperature gauge")]
+                textRole: "name"
+                valueRole: "type"
+                model: [
+                    { type: "image", name: qsTr("Still image") },
+                    { type: "gif", name: qsTr("Animated GIF") },
+                    { type: "dashboard", name: qsTr("Live temperature gauge") }
+                ]
             }
             Caption {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: aiKind.currentIndex === 2 ? qsTr("Your agent designs a gauge. Cooler supplies the live temperature.")
+                text: aiKind.currentValue === "dashboard" ? qsTr("Your agent designs a gauge. Cooler supplies the live temperature.")
                     : qsTr("Uses your Omarchy agent’s image or video tools.")
             }
             TextField {
@@ -1340,7 +1349,7 @@ ApplicationWindow {
                     primary: true
                     enabled: aiPrompt.text.trim().length > 0 && !backend.busy
                     onClicked: {
-                        backend.generateLcd(["image", "gif", "dashboard"][aiKind.currentIndex], aiPrompt.text)
+                        backend.generateLcd(aiKind.currentValue, aiPrompt.text)
                         aiDialog.close()
                     }
                 }

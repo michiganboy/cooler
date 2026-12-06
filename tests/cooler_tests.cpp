@@ -910,6 +910,34 @@ private slots:
         QCOMPARE(red->property("text").toString(), QString("5"));
         QCOMPARE(hex->property("text").toString(), QString("#057f34"));
 
+        QVERIFY(window->setProperty("section", 2));
+        auto *aiDialog = window->findChild<QObject *>("aiDialog");
+        QVERIFY(aiDialog);
+        QVERIFY(QMetaObject::invokeMethod(aiDialog, "open"));
+        QTRY_VERIFY(aiDialog->property("opened").toBool());
+        QVERIFY(item(window->contentItem(), "aiKind"));
+        auto *aiKind = item(window->contentItem(), "aiKind");
+        QCOMPARE(aiKind->property("count").toInt(), 3);
+        const QStringList captions{"Still image", "Animated GIF", "Live temperature gauge"};
+        const QStringList modes{"image", "gif", "dashboard"};
+        auto *menu = aiKind->property("popup").value<QObject *>();
+        QVERIFY(menu);
+        for (int index : {1, 2, 0}) {
+            QTRY_VERIFY(!menu->property("visible").toBool());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              aiKind->mapToScene(aiKind->boundingRect().center()).toPoint());
+            QTRY_VERIFY(menu->property("opened").toBool());
+            const auto rowName = QString("aiKind/row/%1").arg(index);
+            QTRY_VERIFY(item(window->contentItem(), rowName));
+            const auto *row = item(window->contentItem(), rowName);
+            const auto *label = row->property("contentItem").value<QObject *>();
+            QVERIFY(label);
+            QCOMPARE(label->property("text").toString(), captions.at(index));
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              row->mapToScene(row->boundingRect().center()).toPoint());
+            QTRY_COMPARE(aiKind->property("currentValue").toString(), modes.at(index));
+        }
+
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
