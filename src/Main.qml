@@ -262,7 +262,13 @@ ApplicationWindow {
         maximumLength: 3
         validator: IntValidator { bottom: 0; top: 255 }
         text: "255"
-        onTextEdited: win.updateRgb()
+        onTextEdited: {
+            if (text.length === 0) {
+                text = "0"
+                selectAll()
+            }
+            win.updateRgb()
+        }
     }
 
     component FanTile: ColumnLayout {

@@ -669,6 +669,13 @@ private slots:
         QTest::keyClick(window, Qt::Key_3);
         QCOMPARE(hex->property("text").toString(), QString("#037f34"));
 
+        QTest::keyClick(window, Qt::Key_Backspace);
+        QCOMPARE(red->property("text").toString(), QString("0"));
+        QCOMPARE(hex->property("text").toString(), QString("#007f34"));
+        QTest::keyClick(window, Qt::Key_5);
+        QCOMPARE(red->property("text").toString(), QString("5"));
+        QCOMPARE(hex->property("text").toString(), QString("#057f34"));
+
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
