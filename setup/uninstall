@@ -85,6 +85,7 @@ rm -f -- "$plugin/BarWidget.qml" "$plugin/manifest.json" \
     "$HOME/.local/share/licenses/cooler/LICENSE" \
     "$HOME/.local/share/cooler/giphy.key" \
     "$HOME/.local/share/cooler/uninstall"
+rm -rf -- "$HOME/.local/share/cooler/saved-gifs"
 rmdir -- "$HOME/.local/share/cooler" 2>/dev/null || true
 rm -rf -- "$HOME/.cache/cooler" "$HOME/.cache/cooler_tests"
 rmdir -- "$plugin/i18n" "$plugin" "$HOME/.local/share/licenses/cooler" 2>/dev/null || true

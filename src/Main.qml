@@ -79,7 +79,7 @@ ApplicationWindow {
         { id: "gpu-temperature", name: qsTr("GPU temperature") },
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
     ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
-    readonly property bool typing: giphyDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
+    readonly property bool typing: giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces the picker models. Keep them stable while a menu is open.
     readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
         || fanPicker.popup.visible || lcdPicker.popup.visible || lcdModePicker.popup.visible
@@ -592,8 +592,7 @@ ApplicationWindow {
                             case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
                             case "picker": return qsTr("The system file picker could not open.")
                             case "image": return qsTr("Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.")
-                            case "giphyLink": return qsTr("Paste a valid GIPHY page or GIF link.")
-                            case "giphy": return qsTr("Could not download that GIPHY GIF. Check the link or choose another GIF.")
+                            case "giphy": return qsTr("Could not download that GIPHY GIF. Try another GIF.")
                             case "downloading": return qsTr("Downloading GIPHY GIF…")
                             case "rendering": return qsTr("Preparing LCD image…")
                             case "imageSize": return qsTr("The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.")
@@ -1163,6 +1162,25 @@ ApplicationWindow {
                                                 text: qsTr("Add GIPHY GIF")
                                                 onClicked: giphyDialog.open()
                                             }
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                Action {
+                                                    Layout.fillWidth: true
+                                                    text: qsTr("Saved GIFs")
+                                                    onClicked: {
+                                                        savedGifsDialog.saving = false
+                                                        savedGifsDialog.open()
+                                                    }
+                                                }
+                                                Action {
+                                                    visible: win.editingLcdImage && backend.lcdMediaAnimated
+                                                    text: qsTr("Save GIF")
+                                                    onClicked: {
+                                                        savedGifsDialog.saving = true
+                                                        savedGifsDialog.open()
+                                                    }
+                                                }
+                                            }
                                         }
                                         RowLayout {
                                             Layout.fillWidth: true
@@ -1194,6 +1212,122 @@ ApplicationWindow {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: savedGifsDialog
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 22
+        width: Math.min(560, win.width - 40)
+        property bool saving: false
+        property string errorText: ""
+        property string removingId: ""
+        onOpened: {
+            errorText = ""
+            removingId = ""
+            if (saving) {
+                gifName.clear()
+                gifName.forceActiveFocus()
+            }
+        }
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            spacing: 8
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: savedGifsDialog.saving ? qsTr("Save GIF") : qsTr("Saved GIFs") }
+            TextField {
+                id: gifName
+                Layout.fillWidth: true
+                visible: savedGifsDialog.saving
+                placeholderText: qsTr("GIF name")
+                maximumLength: 80
+                onAccepted: if (saveGifAction.enabled) saveGifAction.clicked()
+            }
+            Caption {
+                visible: !savedGifsDialog.saving && savedGifList.count === 0
+                text: qsTr("No saved GIFs yet.")
+            }
+            ListView {
+                id: savedGifList
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(count, 5) * 54
+                visible: !savedGifsDialog.saving && count > 0
+                clip: true
+                model: backend.savedGifs
+                ScrollBar.vertical: ScrollBar {}
+                delegate: RowLayout {
+                    required property var modelData
+                    width: savedGifList.width - 12
+                    height: 54
+                    Action {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        text: modelData.name
+                        enabled: !backend.busy
+                        onClicked: {
+                            const draft = backend.openSavedGif(modelData.id)
+                            if (draft.name) {
+                                lcdPreview.changeZoom(draft.zoom)
+                                lcdPreview.panX = draft.x
+                                lcdPreview.panY = draft.y
+                                savedGifsDialog.close()
+                            } else {
+                                savedGifsDialog.errorText = qsTr("Could not open the saved GIF.")
+                            }
+                        }
+                    }
+                    Action {
+                        text: savedGifsDialog.removingId === modelData.id ? qsTr("Confirm removal") : qsTr("Remove")
+                        enabled: !backend.busy
+                        onClicked: {
+                            if (savedGifsDialog.removingId !== modelData.id) {
+                                savedGifsDialog.removingId = modelData.id
+                                return
+                            }
+                            const zoom = lcdPreview.zoom
+                            const x = lcdPreview.panX
+                            const y = lcdPreview.panY
+                            const removed = backend.removeSavedGif(modelData.id)
+                            lcdPreview.changeZoom(zoom)
+                            lcdPreview.panX = x
+                            lcdPreview.panY = y
+                            savedGifsDialog.removingId = ""
+                            savedGifsDialog.errorText = removed ? "" : qsTr("Could not remove the saved GIF.")
+                        }
+                    }
+                }
+            }
+            Caption {
+                Layout.fillWidth: true
+                visible: text.length > 0
+                wrapMode: Text.Wrap
+                text: savedGifsDialog.errorText
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                Action { text: qsTr("Cancel"); onClicked: savedGifsDialog.close() }
+                Action {
+                    id: saveGifAction
+                    visible: savedGifsDialog.saving
+                    text: qsTr("Save GIF")
+                    enabled: gifName.text.trim().length > 0 && !backend.busy
+                    onClicked: {
+                        if (backend.saveGif(gifName.text, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY))
+                            savedGifsDialog.close()
+                        else
+                            savedGifsDialog.errorText = qsTr("Could not save the GIF.")
                     }
                 }
             }
@@ -1316,16 +1450,24 @@ ApplicationWindow {
                 model: backend.giphyResults
                 ScrollBar.vertical: ScrollBar {}
                 delegate: Button {
+                    id: gifTile
                     required property var modelData
                     width: gifResults.cellWidth - 8
                     height: gifResults.cellHeight - 8
                     enabled: !backend.busy
                     Accessible.name: modelData.title || qsTr("Load GIF")
-                    contentItem: Image {
+                    padding: 3
+                    background: Rectangle {
+                        color: win.panelColor
+                        radius: theme.radius
+                        border.color: gifTile.hovered || gifTile.visualFocus ? theme.accent : win.lineColor
+                    }
+                    contentItem: AnimatedImage {
                         source: modelData.thumbnail
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
+                        playing: giphyDialog.opened && visible
                     }
                     onClicked: {
                         backend.downloadGiphy(modelData.link)
@@ -1345,27 +1487,7 @@ ApplicationWindow {
                 Item { Layout.fillWidth: true }
                 Action { text: qsTr("Cancel"); onClicked: giphyDialog.close() }
             }
-            RowLayout {
-                Layout.fillWidth: true
-                TextField {
-                    id: giphyLink
-                    Layout.fillWidth: true
-                    selectByMouse: true
-                    placeholderText: qsTr("GIPHY link")
-                    inputMethodHints: Qt.ImhUrlCharactersOnly
-                    maximumLength: 4096
-                    onAccepted: if (importGif.enabled) importGif.clicked()
-                }
-                Action {
-                    id: importGif
-                    text: qsTr("Load GIF")
-                    enabled: giphyLink.text.trim().length > 0 && !backend.busy
-                    onClicked: {
-                        backend.downloadGiphy(giphyLink.text)
-                        giphyDialog.close()
-                    }
-                }
-            }
+
         }
     }
 

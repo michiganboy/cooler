@@ -188,7 +188,7 @@ private slots:
     void readsGiphySearchThumbnails() {
         const auto gif = [](const QString &title, const QString &url, const QString &thumbnail) {
             return QJsonObject{{"title", title}, {"url", url},
-                               {"images", QJsonObject{{"fixed_width_small_still", QJsonObject{{"url", thumbnail}}}}}};
+                               {"images", QJsonObject{{"fixed_width_small", QJsonObject{{"url", thumbnail}}}}}};
         };
         const QJsonArray entries{
             gif("A cat", "https://giphy.com/gifs/cat-ABC123", "https://media2.giphy.com/media/ABC123/100w_s.gif"),
@@ -198,6 +198,31 @@ private slots:
         QCOMPARE(results.size(), 1);
         QCOMPARE(results.first().toMap().value("title").toString(), QString("A cat"));
         QCOMPARE(results.first().toMap().value("link").toString(), QString("https://media.giphy.com/media/ABC123/giphy.gif"));
+    }
+
+    void savesAndRestoresGifFraming() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto source = dir.filePath("original.gif");
+        QVERIFY(write(source, QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")));
+        const auto saved = dir.filePath("saved-gifs");
+        Backend backend(QUrl(), nullptr, saved);
+        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(source)));
+        QVERIFY(backend.saveGif("A favorite", 1.75, 0.2, -0.1));
+        QCOMPARE(backend.savedGifs().size(), 1);
+        QVERIFY(QFile::remove(source));
+
+        Backend reopened(QUrl(), nullptr, saved);
+        const auto favorite = reopened.savedGifs().first().toMap();
+        QCOMPARE(favorite.value("name").toString(), QString("A favorite"));
+        const auto id = favorite.value("id").toString();
+        const auto framing = reopened.openSavedGif(id);
+        QCOMPARE(framing.value("zoom").toDouble(), 1.75);
+        QCOMPARE(framing.value("x").toDouble(), 0.2);
+        QCOMPARE(framing.value("y").toDouble(), -0.1);
+        QVERIFY(reopened.removeSavedGif(id));
+        QVERIFY(reopened.savedGifs().isEmpty());
+        QVERIFY(QFile::exists(reopened.lcdMedia().toLocalFile()));
     }
 
     void targetsLightingAndCoolingAcrossHubs() {

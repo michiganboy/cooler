@@ -17,6 +17,7 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList giphyResults MEMBER m_giphyResults NOTIFY giphyChanged)
     Q_PROPERTY(QString giphyStatus MEMBER m_giphyStatus NOTIFY giphyChanged)
     Q_PROPERTY(bool giphyReady READ giphyReady NOTIFY giphyChanged)
+    Q_PROPERTY(QVariantList savedGifs READ savedGifs NOTIFY savedGifsChanged)
     Q_PROPERTY(double cpu READ cpu NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
@@ -29,7 +30,7 @@ class Backend : public QObject {
 
 public:
     explicit Backend(QObject *parent = nullptr);
-    explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr);
+    explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {});
     double cpu() const { return m_cpu; }
     QVariantList channels() const { return m_channels; }
     QString status() const { return m_status; }
@@ -51,6 +52,10 @@ public:
     Q_INVOKABLE void lighting(const QString &target, const QString &effect, const QString &hex);
     Q_INVOKABLE void display(int channel, int mode);
     Q_INVOKABLE void fanSettings(const QString &target, bool fixed, int low, int medium, int high);
+    QVariantList savedGifs() const;
+    Q_INVOKABLE bool saveGif(const QString &name, double zoom, double x, double y);
+    Q_INVOKABLE QVariantMap openSavedGif(const QString &id);
+    Q_INVOKABLE bool removeSavedGif(const QString &id);
     Q_INVOKABLE void chooseLcdImage();
     Q_INVOKABLE void downloadGiphy(const QString &link);
     bool giphyReady() const { return !m_giphyKey.isEmpty(); }
@@ -65,6 +70,7 @@ signals:
     void fanCurveChanged();
     void lcdMediaChanged();
     void giphyChanged();
+    void savedGifsChanged();
 
 private:
     void apply(int channel, const QString &path, QJsonObject values);
@@ -78,6 +84,7 @@ private:
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
     void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
                         const std::shared_ptr<QTemporaryDir> &staging);
+    QString m_savedGifPath;
     QString m_giphyKey;
     QString m_giphyStatus;
     QVariantList m_giphyResults;

@@ -8,7 +8,7 @@ Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, 
 
 Cooling opens with **All fans** selected and can apply a preset, fixed speed, or custom curve to all fans, all fans on one hub, or an individual fan. Below the curve and controls, stacked hub rows show each fan’s live RPM with a larger animated fan indicator. Blade speed changes with the RPM reading. Cooling plots the active curve when the selection shares one profile and shows live RPM or a speed range for a group. It includes a fixed fan duty and a curve with three adjustable CPU temperature points.
 
-The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or open **Add GIPHY GIF** to search by keyword and select a thumbnail. Search requires a [GIPHY developer key](https://developers.giphy.com/dashboard/). You can also paste a GIPHY page or GIF link without a key. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
+The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or open **Add GIPHY GIF** to search by keyword and select a thumbnail. Search requires a [GIPHY developer key](https://developers.giphy.com/dashboard/). Use **Save GIF** to name the current GIF and keep its framing. Open **Saved GIFs** to load it back into the preview. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
 
 The top bar reads Linux's CPU sensor every five seconds while visible. The app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
 
@@ -44,6 +44,7 @@ Close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. Thi
 | `~/.local/share/icons/hicolor/scalable/apps/cooler.svg` | Launcher icon |
 | `~/.local/share/licenses/cooler/LICENSE` | App license |
 | `~/.local/share/cooler/uninstall` | Full uninstall command |
+| `~/.local/share/cooler/saved-gifs/` | Copies of saved GIFs and their framing, removed by uninstall |
 | `~/.local/share/cooler/giphy.key` | GIPHY API key, created when you save a key and removed by uninstall |
 | `~/.config/omarchy/plugins/james.cooler/` | Temperature widget, manifest, and three translation files |
 | `~/.config/omarchy/shell.json` | The `james.cooler` entry under `bar.layout.right` |

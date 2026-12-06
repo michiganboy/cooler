@@ -70,8 +70,9 @@ QString giphyKeyPath() {
 
 Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {}
 
-Backend::Backend(const QUrl &engineUrl, QObject *parent)
-    : QObject(parent), m_engineUrl(engineUrl), m_status("checking") {
+Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirectory)
+    : QObject(parent), m_savedGifPath(gifDirectory.isEmpty()
+        ? QDir::home().filePath(".local/share/cooler/saved-gifs") : gifDirectory), m_engineUrl(engineUrl), m_status("checking") {
     QFile key(giphyKeyPath());
     if (key.open(QIODevice::ReadOnly))
         m_giphyKey = QString::fromUtf8(key.read(256)).trimmed();
@@ -462,6 +463,92 @@ constexpr int maxSourceBytes = 16 * 1024 * 1024;
 constexpr int maxUploadBytes = 5 * 1024 * 1024 - 4096;
 }
 
+namespace {
+bool validSavedGifId(const QString &id) {
+    static const QRegularExpression pattern("^[a-f0-9]{32}$");
+    return pattern.match(id).hasMatch();
+}
+
+QJsonObject savedGifMetadata(const QDir &directory, const QString &id) {
+    QFile metadata(directory.filePath(id + ".json"));
+    return metadata.open(QIODevice::ReadOnly)
+        ? QJsonDocument::fromJson(metadata.read(4096)).object() : QJsonObject();
+}
+}
+
+QVariantList Backend::savedGifs() const {
+    const QDir directory(m_savedGifPath);
+    QVariantList results;
+    for (const auto &filename : directory.entryList({"*.json"}, QDir::Files, QDir::Time)) {
+        const auto id = QFileInfo(filename).completeBaseName();
+        if (!validSavedGifId(id) || !directory.exists(id + ".gif"))
+            continue;
+        const auto name = savedGifMetadata(directory, id).value("name").toString();
+        if (!name.isEmpty())
+            results.append(QVariantMap{{"id", id}, {"name", name}});
+    }
+    return results;
+}
+
+bool Backend::saveGif(const QString &name, double zoom, double x, double y) {
+    const auto title = name.trimmed().left(80);
+    if (!m_lcdMediaAnimated || title.isEmpty() || lcdFrame(zoom, x, y).isEmpty())
+        return false;
+
+    const QDir directory(m_savedGifPath);
+    if (!QDir().mkpath(directory.path()))
+        return false;
+    const auto id = QUuid::createUuid().toString(QUuid::Id128);
+    const auto gifPath = directory.filePath(id + ".gif");
+    if (!QFile::copy(m_lcdMedia.toLocalFile(), gifPath))
+        return false;
+
+    QSaveFile metadata(directory.filePath(id + ".json"));
+    const auto bytes = QJsonDocument(QJsonObject{{"name", title}, {"zoom", zoom}, {"x", x}, {"y", y}})
+                           .toJson(QJsonDocument::Compact);
+    if (!metadata.open(QIODevice::WriteOnly) || metadata.write(bytes) != bytes.size() || !metadata.commit()) {
+        QFile::remove(gifPath);
+        return false;
+    }
+
+    emit savedGifsChanged();
+    return true;
+}
+
+QVariantMap Backend::openSavedGif(const QString &id) {
+    if (m_busy || !validSavedGifId(id))
+        return {};
+    const QDir directory(m_savedGifPath);
+    const auto metadata = savedGifMetadata(directory, id);
+    if (metadata.isEmpty() || !stageLcdMedia(QUrl::fromLocalFile(directory.filePath(id + ".gif")), true))
+        return {};
+    return metadata.toVariantMap();
+}
+
+bool Backend::removeSavedGif(const QString &id) {
+    if (!validSavedGifId(id))
+        return false;
+    const QDir directory(m_savedGifPath);
+    const auto path = directory.filePath(id + ".gif");
+    if (m_lcdMedia.toLocalFile() == path) {
+        // Keep a staged draft available until the window closes.
+        if (!m_downloads)
+            m_downloads = std::make_unique<QTemporaryDir>();
+        if (!m_downloads->isValid())
+            return false;
+        const auto pathCopy = m_downloads->filePath(id + ".gif");
+        if (!QFile::copy(path, pathCopy))
+            return false;
+        m_lcdMedia = QUrl::fromLocalFile(pathCopy);
+        emit lcdMediaChanged();
+    }
+    if (QFile::exists(path) && !QFile::remove(path))
+        return false;
+    const bool removed = QFile::remove(directory.filePath(id + ".json"));
+    emit savedGifsChanged();
+    return removed;
+}
+
 void Backend::chooseLcdImage() {
     if (!m_busy)
         m_picker.openImage();
@@ -541,7 +628,7 @@ QVariantList Backend::giphySearchResults(const QJsonArray &entries) {
     for (const auto &entry : entries) {
         const auto gif = entry.toObject();
         const auto link = giphyMediaUrl(gif.value("url").toString());
-        const QUrl thumbnail(gif.value("images").toObject().value("fixed_width_small_still")
+        const QUrl thumbnail(gif.value("images").toObject().value("fixed_width_small")
                                  .toObject().value("url").toString());
         static const QRegularExpression host("^media[0-9]*\\.giphy\\.com$");
         if (!link.isEmpty() && thumbnail.scheme() == "https" && thumbnail.userInfo().isEmpty()
@@ -596,7 +683,7 @@ void Backend::downloadGiphy(const QString &link) {
         return;
     const auto url = giphyMediaUrl(link);
     if (url.isEmpty()) {
-        m_status = "giphyLink";
+        m_status = "giphy";
         emit changed();
         return;
     }
