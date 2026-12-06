@@ -2,7 +2,6 @@
 set -euo pipefail
 
 [[ $EUID -eq 0 ]] || { echo 'Run the Cooler installer as your desktop user.' >&2; exit 1; }
-archive=${1:?Path to the bundled hardware archive}
 install_dir=/opt/Cooler
 unit=cooler-hardware.service
 unit_path=/etc/systemd/system/$unit
@@ -13,6 +12,24 @@ old_unit=OpenLinkHub.service
 old_unit_path=/etc/systemd/system/$old_unit
 old_rule=/etc/udev/rules.d/99-cooler-openlinkhub.rules
 api=http://127.0.0.1:27003/api/devices/
+
+restore_previous_usb() {
+    local old_uid=$1 device bus number node
+    for device in /sys/bus/usb/devices/*; do
+        [[ -r $device/idVendor && -r $device/idProduct ]] || continue
+        [[ $(<"$device/idVendor") == 1b1c && $(<"$device/idProduct") =~ ^0c(3f|4e)$ ]] || continue
+        bus=$(<"$device/busnum")
+        number=$(<"$device/devnum")
+        printf -v node '/dev/bus/usb/%03d/%03d' "$((10#$bus))" "$((10#$number))"
+        # A udev change event can leave ownership from a removed rule.
+        if [[ -c $node && $(stat -c '%u:%g:%a' "$node") == "$old_uid:0:660" ]]; then
+            chown root:root "$node"
+            chmod 0664 "$node"
+        fi
+    done
+}
+
+archive=${1:?Path to the bundled hardware archive}
 
 if [[ -f $install_dir/.cooler-install && -f $unit_path && -f $rule_path ]]; then
     systemctl is-active --quiet "$unit" || systemctl start "$unit"
@@ -183,6 +200,7 @@ if $migrate; then
     mv -- "$old_unit_path" "$staging/old.service"
     mv -T -- "$old_dir" "$staging/previous"
     systemctl daemon-reload
+    restore_previous_usb "$(id -u openlinkhub)"
     # The replacement is healthy and has taken ownership of the settings.
     old_stopped=false
     new_files=false

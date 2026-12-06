@@ -14,6 +14,8 @@ remove_backend() {
         exit 1
     fi
 
+    local owner device node
+    owner=$(id -u cooler-hardware)
     systemctl disable --now cooler-hardware.service
     rm -f -- "$unit" "$rules"
     systemctl daemon-reload
@@ -24,6 +26,15 @@ remove_backend() {
         fi
     done
     udevadm settle --timeout=30
+    for device in /sys/class/hidraw/hidraw*; do
+        if grep -Eq '^HID_ID=0003:00001B1C:00000C(3F|4E)$' "$device/device/uevent"; then
+            node=/dev/${device##*/}
+            if [[ -c $node && $(stat -c '%u:%g:%a' "$node") == "$owner:0:660" ]]; then
+                chown root:root "$node"
+                chmod 0600 "$node"
+            fi
+        fi
+    done
     rm -rf -- "$backend"
     if getent passwd cooler-hardware >/dev/null; then
         userdel cooler-hardware
