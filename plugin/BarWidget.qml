@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -24,7 +25,7 @@ BarWidget {
 
   Process {
     id: sensor
-    command: ["/home/james/.local/bin/cooler", "--cpu"]
+    command: [Quickshell.env("HOME") + "/.local/bin/cooler", "--cpu"]
     stdout: StdioCollector {
       onStreamFinished: {
         const value = text.trim()

@@ -1,0 +1,33 @@
+#!/usr/bin/bash
+set -euo pipefail
+cd -- "$(dirname -- "$(realpath -- "$0")")/.."
+
+[[ $(uname -m) == x86_64 ]] || { echo 'The bundled engine targets amd64.' >&2; exit 1; }
+bin/build
+release=$PWD/build/hardware-release
+mkdir -p "$release"
+download() {
+    local url=$1 out=$2 sha=$3
+    if ! printf '%s  %s\n' "$sha" "$out" | sha256sum --check --status; then
+        curl -fLsS --retry 2 --max-time 120 "$url" -o "$out"
+        printf '%s  %s\n' "$sha" "$out" | sha256sum -c -
+    fi
+}
+download https://github.com/jurkovic-nikola/OpenLinkHub/releases/download/0.9.6/OpenLinkHub_0.9.6_amd64.tar.gz \
+    "$release/engine.tar.gz" fae4a900fe56882618887e148c02bfa038fcf71467e175ad471d936fff9557ec
+download https://codeload.github.com/jurkovic-nikola/OpenLinkHub/tar.gz/refs/tags/0.9.6 \
+    "$release/source.tar.gz" f2b81c5128d8ea132c3c0febd63bdd88f6c3343542b24d4095a2df5fd34b625c
+
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+mkdir "$stage/cooler-bundle"
+cp -- build/cooler share/cooler.desktop share/cooler.svg LICENSE README.md \
+    setup/install setup/install-hardware setup/uninstall "$stage/cooler-bundle/"
+cp -r -- plugin "$stage/cooler-bundle/"
+mkdir -p "$stage/cooler-bundle/share"
+cp -- share/screenshot.png "$stage/cooler-bundle/share/"
+cp -- "$release/engine.tar.gz" "$stage/cooler-bundle/"
+cp -- "$release/source.tar.gz" "$stage/cooler-bundle/hardware-source.tar.gz"
+tar -xOf "$release/source.tar.gz" OpenLinkHub-0.9.6/LICENSE > "$stage/cooler-bundle/hardware-LICENSE"
+tar -czf build/cooler-bundle-amd64.tar.gz -C "$stage" cooler-bundle
+printf '%s\n' "$PWD/build/cooler-bundle-amd64.tar.gz"

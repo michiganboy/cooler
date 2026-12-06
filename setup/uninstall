@@ -1,20 +1,20 @@
 #!/usr/bin/bash
 set -euo pipefail
 
-unit=/etc/systemd/system/OpenLinkHub.service
-rules=/etc/udev/rules.d/99-cooler-openlinkhub.rules
-backend=/opt/OpenLinkHub
+unit=/etc/systemd/system/cooler-hardware.service
+rules=/etc/udev/rules.d/99-cooler-hardware.rules
+backend=/opt/Cooler
 
 remove_backend() {
     if [[ ! -e $rules && ! -e $unit && ! -e $backend ]]; then
         return
     fi
-    if [[ ! -f $rules || ! -f $unit || ! -f $backend/OpenLinkHub.service ]]         || ! cmp -s "$unit" "$backend/OpenLinkHub.service"; then
-        echo 'The OpenLinkHub installation differs from the one Cooler installed. Leaving it in place.' >&2
+    if [[ ! -f $rules || ! -f $unit || ! -f $backend/.cooler-install ]]; then
+        echo 'The hardware installation differs from the Cooler bundle. Leaving it in place.' >&2
         exit 1
     fi
 
-    systemctl disable --now OpenLinkHub.service
+    systemctl disable --now cooler-hardware.service
     rm -f -- "$unit" "$rules"
     systemctl daemon-reload
     udevadm control --reload-rules
@@ -25,11 +25,11 @@ remove_backend() {
     done
     udevadm settle --timeout=30
     rm -rf -- "$backend"
-    if getent passwd openlinkhub >/dev/null; then
-        userdel openlinkhub
+    if getent passwd cooler-hardware >/dev/null; then
+        userdel cooler-hardware
     fi
-    if getent group openlinkhub >/dev/null; then
-        groupdel openlinkhub
+    if getent group cooler-hardware >/dev/null; then
+        groupdel cooler-hardware
     fi
 }
 
@@ -66,7 +66,14 @@ fi
 if [[ -n ${updated:-} ]]; then
     mv -f -- "$updated" "$config"
 fi
-rm -f -- "$plugin/BarWidget.qml" "$plugin/manifest.json"     "$plugin/i18n/en.json" "$plugin/i18n/da.json" "$plugin/i18n/ar.json"     "$HOME/.local/bin/cooler"     "$HOME/.local/share/applications/cooler.desktop"     "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg"     "$HOME/.local/share/licenses/cooler/LICENSE"
+rm -f -- "$plugin/BarWidget.qml" "$plugin/manifest.json" \
+    "$plugin/i18n/en.json" "$plugin/i18n/da.json" "$plugin/i18n/ar.json" \
+    "$HOME/.local/bin/cooler" \
+    "$HOME/.local/share/applications/cooler.desktop" \
+    "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg" \
+    "$HOME/.local/share/licenses/cooler/LICENSE" \
+    "$HOME/.local/share/cooler/uninstall"
+rmdir -- "$HOME/.local/share/cooler" 2>/dev/null || true
 rm -rf -- "$HOME/.cache/cooler" "$HOME/.cache/cooler_tests"
 rmdir -- "$plugin/i18n" "$plugin" "$HOME/.local/share/licenses/cooler" 2>/dev/null || true
 omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true

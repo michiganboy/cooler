@@ -167,12 +167,12 @@ ApplicationWindow {
                     textFormat: Text.PlainText
                     text: {
                         switch (backend.status) {
-                        case "checking": return qsTr("Connecting to OpenLinkHub…")
-                        case "offline": return qsTr("OpenLinkHub is offline. CPU temperature comes from the system sensor.")
-                        case "empty": return qsTr("OpenLinkHub did not find a controllable iCUE LINK channel.")
+                        case "checking": return qsTr("Connecting to the cooler hardware service…")
+                        case "offline": return qsTr("The hardware service is offline. CPU temperature comes from the system sensor.")
+                        case "empty": return qsTr("The hardware service found no controllable iCUE LINK channels.")
                         case "applying": return qsTr("Applying setting…")
                         case "applied": return qsTr("Setting applied.")
-                        case "failed": return qsTr("OpenLinkHub rejected the setting or did not respond.")
+                        case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
                         case "picker": return qsTr("The system file picker could not open.")
                         case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
                         }

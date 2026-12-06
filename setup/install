@@ -1,0 +1,25 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+[[ $EUID -ne 0 ]] || { echo 'Run this installer as your desktop user.' >&2; exit 1; }
+cd -- "$(dirname -- "$(realpath -- "$0")")"
+
+# The hardware engine and service are installed as one part of this bundle.
+if [[ ! -f /opt/Cooler/.cooler-install ]] || ! systemctl is-active --quiet cooler-hardware.service; then
+    sudo /usr/bin/bash ./install-hardware ./engine.tar.gz
+fi
+
+install -Dm755 ./cooler "$HOME/.local/bin/cooler"
+install -Dm644 ./cooler.desktop "$HOME/.local/share/applications/cooler.desktop"
+install -Dm644 ./cooler.svg "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg"
+install -Dm644 ./LICENSE "$HOME/.local/share/licenses/cooler/LICENSE"
+install -Dm755 ./uninstall "$HOME/.local/share/cooler/uninstall"
+
+plugin_dest=$HOME/.config/omarchy/plugins/james.cooler
+install -Dm644 plugin/BarWidget.qml "$plugin_dest/BarWidget.qml"
+for lang in en da ar; do
+    install -Dm644 "plugin/i18n/$lang.json" "$plugin_dest/i18n/$lang.json"
+done
+install -Dm644 plugin/manifest.json "$plugin_dest/manifest.json"
+omarchy-shell shell reloadPlugins
+omarchy bar put james.cooler --section right

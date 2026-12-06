@@ -2,13 +2,13 @@
 
 ![Cooler on Omarchy](share/screenshot.png)
 
-Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through OpenLinkHub 0.9.6. Click the temperature in the Omarchy top bar or open **Cooler** from Super+Space.
+Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through a bundled hardware engine based on OpenLinkHub 0.9.6. Click the temperature in the Omarchy top bar or open **Cooler** from Super+Space.
 
 Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, and Performance, backed by OpenLinkHub's Quiet, Normal, and Performance curves. The panel shows temperature and RPM when the selected channel reports them. RGB channels offer Off, Solid, and Rainbow. Use **LED colors** or L to set a solid hex color for the selected channel. The AIO LCD can show coolant, CPU or GPU temperature, combined readings, or a clock.
 
-The Cooling tab includes a fixed fan duty and a curve with three adjustable CPU temperature points. The LCD tab uses the desktop file picker to send GIF, JPEG, WebP, or BMP files under 5 MB to the selected LCD channel. The app uses the local OpenLinkHub API for these operations.
+The Cooling tab includes a fixed fan duty and a curve with three adjustable CPU temperature points. The LCD tab uses the desktop file picker to send GIF, JPEG, WebP, or BMP files under 5 MB to the selected LCD channel. The app sends these settings to the bundled engine over the local API.
 
-The top bar reads Linux's CPU sensor every five seconds while visible. The app refreshes every four seconds while active. OpenLinkHub listens on loopback and manages the hardware independently of the app.
+The top bar reads Linux's CPU sensor every five seconds while visible. The app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
 
 | Key | Action |
 | --- | --- |
@@ -18,16 +18,17 @@ The top bar reads Linux's CPU sensor every five seconds while visible. The app r
 | ? | Show keyboard shortcuts |
 | Q | Close the window |
 
-## Build and install
+## One bundle
 
-Run `bin/test` for the offscreen suite and `cmake --install build --prefix ~/.local` to install the launcher entry. Copy `plugin/` to `~/.config/omarchy/plugins/james.cooler/` and run `omarchy bar put james.cooler --section right` to enable the widget on this desktop. The widget points at the Cooler binary in James's local install.
+The `cooler-bundle-amd64.tar.gz` archive contains the desktop app, temperature widget, and hardware engine. Extract it and run `./install` as your desktop user. The installer requests administrator access for the system service and two Corsair USB device rules. When it recognizes the previous Cooler installation, it copies your hardware settings, confirms the replacement sees the same channels and profiles, and removes the old standalone service.
 
-The launcher and CPU monitor work without OpenLinkHub. Hardware controls require the service. The optional `setup/install-openlinkhub` script takes the official 0.9.6 amd64 release tarball, pins its SHA-256 hash, and installs the upstream service with USB rules for the iCUE LINK hub and AIO LCD only.
+The hardware engine redistributes the unmodified [OpenLinkHub 0.9.6](https://github.com/jurkovic-nikola/OpenLinkHub/releases/tag/0.9.6) binary under GPL-3.0-or-later. Its corresponding source archive and license are included. The installer retains the resources required for hardware control and supplies an empty startup template. The upstream dashboard is disabled. The Cooler GUI and widget use the MIT license in this repository.
 
+When building from this checkout, run `bin/test` for the offscreen tests. Run `setup/bundle` to build the archive in `build/` using the pinned engine binary and source archives.
 
 ## Remove the installation
 
-Close Cooler and run `setup/uninstall` from the project as your desktop user. It removes the launcher files, the Cooler widget and its bar entry, and the system service, USB rule, and service account from this installation. It deletes the OpenLinkHub data in `/opt/OpenLinkHub`, including saved profiles and imported display images. It leaves this source checkout for you to keep or delete separately.
+Close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. This removes the app, bar widget, related caches, hardware service, USB access rules, and service account. It also deletes the engine’s saved profiles and imported LCD images from `/opt/Cooler/`. The source checkout and any unpacked distribution archive can be deleted separately.
 
 ### Installation inventory on this desktop
 
@@ -37,14 +38,15 @@ Close Cooler and run `setup/uninstall` from the project as your desktop user. It
 | `~/.local/share/applications/cooler.desktop` | Omarchy launcher entry |
 | `~/.local/share/icons/hicolor/scalable/apps/cooler.svg` | Launcher icon |
 | `~/.local/share/licenses/cooler/LICENSE` | App license |
+| `~/.local/share/cooler/uninstall` | Full uninstall command |
 | `~/.config/omarchy/plugins/james.cooler/` | Temperature widget, manifest, and three translation files |
 | `~/.config/omarchy/shell.json` | The `james.cooler` entry under `bar.layout.right` |
 | `~/.cache/cooler/` and `~/.cache/cooler_tests/` | Runtime and offscreen-test caches |
-| `/opt/OpenLinkHub/` | Hardware service binaries, web assets, configuration, logs, saved fan and RGB profiles, and LCD images |
-| `/etc/systemd/system/OpenLinkHub.service` | Hardware service unit |
-| `/etc/systemd/system/multi-user.target.wants/OpenLinkHub.service` | Link that starts the service at boot |
-| `/etc/udev/rules.d/99-cooler-openlinkhub.rules` | Permissions for Corsair USB IDs `1b1c:0c3f` and `1b1c:0c4e` |
-| `openlinkhub` system user and group | Service identity recorded in the system account databases |
-| `~/Work/cooler/` | Source checkout, local Git history, and CMake build output |
+| `/opt/Cooler/` | Bundled hardware engine, its local configuration, logs, saved fan and RGB profiles, and LCD images |
+| `/etc/systemd/system/cooler-hardware.service` | Hardware service unit |
+| `/etc/systemd/system/multi-user.target.wants/cooler-hardware.service` | Link that starts the service at boot |
+| `/etc/udev/rules.d/99-cooler-hardware.rules` | Permissions for Corsair USB IDs `1b1c:0c3f` and `1b1c:0c4e` |
+| `cooler-hardware` system user and group | Service identity recorded in the system account databases |
+| `~/Work/cooler/` | Source checkout, local Git history, CMake build output, and the distribution archive |
 
 The uninstall script removes the installed files, caches, and service data. It leaves the checkout and shared system logs. A browser may retain history or site data for `http://127.0.0.1:27003` if you previously opened the dashboard. No Arch packages were installed for Cooler.

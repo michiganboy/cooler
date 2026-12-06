@@ -4,12 +4,8 @@
   "Cooler channel": "Kølerkanal",
   "Hub %1 · Channel %2 · %3": "Hub %1 · Kanal %2 · %3",
   "No channels available": "Ingen tilgængelige kanaler",
-  "Connecting to OpenLinkHub…": "Opretter forbindelse til OpenLinkHub…",
-  "OpenLinkHub is offline. CPU temperature comes from the system sensor.": "OpenLinkHub er offline. CPU-temperaturen kommer fra systemets sensor.",
-  "OpenLinkHub did not find a controllable iCUE LINK channel.": "OpenLinkHub fandt ingen iCUE LINK-kanal, der kan styres.",
   "Applying setting…": "Anvender indstilling…",
   "Setting applied.": "Indstillingen er anvendt.",
-  "OpenLinkHub rejected the setting or did not respond.": "OpenLinkHub afviste indstillingen eller svarede ikke.",
   "Fan curve": "Ventilatorkurve",
   "Quiet": "Stille",
   "Balanced": "Balanceret",
@@ -52,5 +48,9 @@
   "Select a fan channel to adjust its speed or curve.": "Vælg en ventilatorkanal for at justere hastigheden eller kurven.",
   "Select the cooler’s LCD channel to change the display.": "Vælg kølerens LCD-kanal for at ændre skærmen.",
   "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.": "Indstil ventilatoreffekten ved tre CPU-temperaturer. Effekten stiger til 100 % ved 85 °C.",
-  "The system file picker could not open.": "Systemets filvælger kunne ikke åbnes."
+  "The system file picker could not open.": "Systemets filvælger kunne ikke åbnes.",
+  "Connecting to the cooler hardware service…": "Opretter forbindelse til kølerens hardwaretjeneste…",
+  "The hardware service is offline. CPU temperature comes from the system sensor.": "Hardwaretjenesten er offline. CPU-temperaturen kommer fra systemets sensor.",
+  "The hardware service found no controllable iCUE LINK channels.": "Hardwaretjenesten fandt ingen iCUE LINK-kanaler, der kan styres.",
+  "The hardware service rejected the setting or did not respond.": "Hardwaretjenesten afviste indstillingen eller svarede ikke."
 }

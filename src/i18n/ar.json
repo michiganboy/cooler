@@ -4,12 +4,8 @@
   "Cooler channel": "قناة المبرّد",
   "Hub %1 · Channel %2 · %3": "الموزّع %1 · القناة %2 · %3",
   "No channels available": "لا قنوات متاحة",
-  "Connecting to OpenLinkHub…": "جارٍ الاتصال بـ OpenLinkHub…",
-  "OpenLinkHub is offline. CPU temperature comes from the system sensor.": "خدمة OpenLinkHub غير متصلة. تُقرأ حرارة المعالج من مستشعر النظام.",
-  "OpenLinkHub did not find a controllable iCUE LINK channel.": "لم تعثر OpenLinkHub على قناة iCUE LINK قابلة للتحكم.",
   "Applying setting…": "جارٍ تطبيق الإعداد…",
   "Setting applied.": "تم تطبيق الإعداد.",
-  "OpenLinkHub rejected the setting or did not respond.": "رفضت OpenLinkHub الإعداد أو لم تستجب.",
   "Fan curve": "منحنى المروحة",
   "Quiet": "هادئ",
   "Balanced": "متوازن",
@@ -52,5 +48,9 @@
   "Select a fan channel to adjust its speed or curve.": "اختر قناة مروحة لضبط سرعتها أو منحناها.",
   "Select the cooler’s LCD channel to change the display.": "اختر قناة شاشة المبرّد لتغيير العرض.",
   "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.": "اضبط نسبة تشغيل المروحة عند ثلاث درجات حرارة للمعالج. تصل النسبة إلى 100٪ عند 85 °C.",
-  "The system file picker could not open.": "تعذّر فتح منتقي ملفات النظام."
+  "The system file picker could not open.": "تعذّر فتح منتقي ملفات النظام.",
+  "Connecting to the cooler hardware service…": "جارٍ الاتصال بخدمة المبرّد…",
+  "The hardware service is offline. CPU temperature comes from the system sensor.": "خدمة العتاد غير متصلة. تُقرأ حرارة المعالج من مستشعر النظام.",
+  "The hardware service found no controllable iCUE LINK channels.": "لم تعثر خدمة العتاد على قنوات iCUE LINK قابلة للتحكم.",
+  "The hardware service rejected the setting or did not respond.": "رفضت خدمة العتاد الإعداد أو لم تستجب."
 }

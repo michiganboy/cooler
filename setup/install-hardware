@@ -1,0 +1,193 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+[[ $EUID -eq 0 ]] || { echo 'Run the Cooler installer as your desktop user.' >&2; exit 1; }
+archive=${1:?Path to the bundled hardware archive}
+install_dir=/opt/Cooler
+unit=cooler-hardware.service
+unit_path=/etc/systemd/system/$unit
+rule_path=/etc/udev/rules.d/99-cooler-hardware.rules
+account=cooler-hardware
+old_dir=/opt/OpenLinkHub
+old_unit=OpenLinkHub.service
+old_unit_path=/etc/systemd/system/$old_unit
+old_rule=/etc/udev/rules.d/99-cooler-openlinkhub.rules
+api=http://127.0.0.1:27003/api/devices/
+
+if [[ -f $install_dir/.cooler-install && -f $unit_path && -f $rule_path ]]; then
+    systemctl is-active --quiet "$unit" || systemctl start "$unit"
+    exit
+fi
+
+for path in "$install_dir" "$unit_path" "$rule_path"; do
+    [[ ! -e $path && ! -L $path ]] || { echo "Unexpected existing path: $path" >&2; exit 1; }
+done
+if getent passwd "$account" >/dev/null || getent group "$account" >/dev/null; then
+    echo "Unexpected existing service account: $account" >&2
+    exit 1
+fi
+
+staging=$(mktemp -d /opt/.cooler-install.XXXXXXXX)
+old_stopped=false
+new_account=false
+new_files=false
+rollback() {
+    status=$?
+    if (( status != 0 )); then
+        set +e
+        if $new_files; then
+            systemctl disable --now "$unit"
+            rm -f -- "$unit_path" "$rule_path"
+            rm -rf -- "$install_dir"
+            systemctl daemon-reload
+        fi
+        if $new_account; then
+            userdel "$account"
+        fi
+        if $old_stopped; then
+            if [[ -d $staging/previous ]]; then mv -T -- "$staging/previous" "$old_dir"; fi
+            if [[ -f $staging/old.service ]]; then mv -- "$staging/old.service" "$old_unit_path"; fi
+            if [[ -f $staging/old.rules ]]; then mv -- "$staging/old.rules" "$old_rule"; fi
+            systemctl daemon-reload
+            refresh_devices
+            systemctl enable --now "$old_unit" || echo "Could not restart $old_unit during rollback." >&2
+        fi
+    fi
+    rm -rf -- "$staging"
+    exit "$status"
+}
+trap rollback EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+refresh_devices() {
+    udevadm control --reload-rules || return
+    for device in /sys/class/hidraw/hidraw*; do
+        if grep -Eq '^HID_ID=0003:00001B1C:00000C(3F|4E)$' "$device/device/uevent"; then
+            udevadm trigger --action=change "$device" || return
+        fi
+    done
+    udevadm settle --timeout=30
+}
+
+hardware_signature() {
+    curl -fsS --max-time 2 "$api" | jq -ce '
+      [.devices | to_entries[] |
+       select(.value.Product == "iCUE LINK System Hub") |
+       { hub: .key, channels: [.value.GetDevice.devices[] |
+           {id: .channelId, lcd: ((.LCDSerial // "") != ""), curve: .profile, lighting: .rgb}] | sort_by(.id)}]
+      | sort_by(.hub)'
+}
+
+install -m 0600 "$archive" "$staging/archive.tar.gz"
+printf '%s  %s\n' fae4a900fe56882618887e148c02bfa038fcf71467e175ad471d936fff9557ec "$staging/archive.tar.gz" | sha256sum -c -
+tar -xzf "$staging/archive.tar.gz" -C "$staging" --no-same-owner --no-same-permissions \
+    OpenLinkHub/OpenLinkHub OpenLinkHub/database OpenLinkHub/99-openlinkhub.rules \
+    OpenLinkHub/OpenLinkHub.service OpenLinkHub/static/fonts/teko.ttf
+
+migrate=false
+baseline='[]'
+if [[ -e $old_dir || -e $old_unit_path || -e $old_rule ]]; then
+    # Recognize Cooler's previous installer before moving any existing data.
+    awk '/idProduct.*0c3f|idProduct.*0c4e/' "$staging/OpenLinkHub/99-openlinkhub.rules" > "$staging/expected.rules"
+    if [[ ! -d $old_dir/database || ! -f $old_dir/config.json ]] ||
+       ! cmp -s "$old_unit_path" "$staging/OpenLinkHub/OpenLinkHub.service" ||
+       ! cmp -s "$old_rule" "$staging/expected.rules" ||
+       ! cmp -s "$old_dir/OpenLinkHub" "$staging/OpenLinkHub/OpenLinkHub"; then
+        echo 'The previous service does not match the OpenLinkHub build installed by Cooler.' >&2
+        exit 1
+    fi
+    migrate=true
+    baseline=$(hardware_signature)
+    [[ $baseline != '[]' ]] || { echo 'No live LINK devices to verify before migration.' >&2; exit 1; }
+fi
+
+target=$staging/Cooler
+mkdir -p "$target/state/web" "$target/state/static/css/themes" "$target/state/static/fonts"
+install -m 0644 "$staging/OpenLinkHub/static/fonts/teko.ttf" "$target/state/static/fonts/teko.ttf"
+install -m 0755 "$staging/OpenLinkHub/OpenLinkHub" "$target/engine"
+printf '%s\n' 'Cooler bundled hardware engine 0.9.6' > "$target/.cooler-install"
+# OpenLinkHub 0.9.6 parses a template at startup even with frontend=false.
+# A single empty template lets the API start without the upstream dashboard.
+printf '%s\n' '{{/* Cooler runs the hardware API with the frontend disabled. */}}' > "$target/state/web/headless.html"
+
+useradd --system --user-group --home-dir "$install_dir/state" --shell /usr/bin/nologin "$account"
+new_account=true
+
+if $migrate; then
+    old_stopped=true
+    systemctl stop "$old_unit"
+    cp -a -- "$old_dir/database" "$target/state/database"
+    cp -a -- "$old_dir"/{dashboard,display}.json "$target/state/"
+    jq '.frontend = false | .listenAddress = "127.0.0.1" | .listenPort = 27003' \
+        "$old_dir/config.json" > "$target/state/config.json"
+else
+    mv "$staging/OpenLinkHub/database" "$target/state/database"
+    # The engine adds other default keys to this seed on first run.
+    printf '%s\n' '{"frontend":false,"listenAddress":"127.0.0.1","listenPort":27003,"graphProfiles":true}' > "$target/state/config.json"
+fi
+chown -R "$account:$account" "$target/state"
+
+cat > "$staging/cooler-hardware.service" <<'UNIT'
+[Unit]
+Description=Cooler hardware engine for Corsair iCUE LINK
+After=systemd-udevd.service
+
+[Service]
+User=cooler-hardware
+WorkingDirectory=/opt/Cooler/state
+ExecStart=/opt/Cooler/engine
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/Cooler/state
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat > "$staging/cooler.rules" <<'RULES'
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c3f", MODE="0660", OWNER="cooler-hardware"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1b1c", ATTRS{idProduct}=="0c4e", MODE="0660", OWNER="cooler-hardware"
+RULES
+
+new_files=true
+mv -T -- "$target" "$install_dir"
+install -m 0644 "$staging/cooler-hardware.service" "$unit_path"
+install -m 0644 "$staging/cooler.rules" "$rule_path"
+if $migrate; then
+    mv -- "$old_rule" "$staging/old.rules"
+fi
+systemctl daemon-reload
+refresh_devices
+systemctl start "$unit"
+
+healthy=false
+for attempt in {1..30}; do
+    if actual=$(hardware_signature 2>/dev/null) && { ! $migrate || [[ $actual == "$baseline" ]]; }; then
+        healthy=true
+        break
+    fi
+    sleep 1
+done
+if ! $healthy || [[ $(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:27003/) != 404 ]]; then
+    echo 'The bundled engine did not report the expected cooler configuration with its web dashboard disabled.' >&2
+    exit 1
+fi
+
+systemctl enable "$unit"
+if $migrate; then
+    systemctl disable "$old_unit"
+    mv -- "$old_unit_path" "$staging/old.service"
+    mv -T -- "$old_dir" "$staging/previous"
+    systemctl daemon-reload
+    # The replacement is healthy and has taken ownership of the settings.
+    old_stopped=false
+    new_files=false
+    new_account=false
+    userdel openlinkhub
+    if getent group openlinkhub >/dev/null; then groupdel openlinkhub; fi
+fi
+echo 'Cooler hardware engine is installed and responding.'
