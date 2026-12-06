@@ -1088,6 +1088,9 @@ ApplicationWindow {
                             spacing: 10
                             Picker {
                                 id: lcdModePicker
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.minimumWidth: 0
                                 textRole: "name"
                                 model: win.lcdModes
                                 enabled: win.lcdIndex >= 0 && !backend.busy
@@ -1099,7 +1102,14 @@ ApplicationWindow {
                             LcdAction {
                                 primary: true
                                 text: qsTr("Apply to LCD")
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.minimumWidth: 0
                                 Layout.preferredHeight: lcdModePicker.implicitHeight
+                                topInset: 0
+                                bottomInset: 0
+                                leftInset: 0
+                                rightInset: 0
                                 enabled: win.lcdIndex >= 0 && !backend.busy
                                     && (win.editingLcdImage || lcdModePicker.currentIndex >= 0 && win.lcdMode !== 10)
                                 onClicked: {
@@ -1139,11 +1149,12 @@ ApplicationWindow {
                                         Layout.alignment: Qt.AlignHCenter
                                         Layout.preferredWidth: 244
                                         Layout.preferredHeight: 244
-                                        media: backend.lcdMedia
-                                        animated: backend.lcdMediaAnimated
+                                        media: win.editingLcdImage ? backend.lcdMedia
+                                            : win.lcdMode === 10 ? win.lcd.lcdImage || "" : ""
+                                        animated: win.editingLcdImage ? backend.lcdMediaAnimated : !!win.lcd.lcdImageAnimated
                                         editable: win.editingLcdImage
                                         orientation: (win.lcd.lcdRotation || 0) * 90
-                                        mediaRect: backend.lcdMediaSize.width > 0 ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 0, 0)
+                                        mediaRect: editable ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 480, 480)
                                         outline: win.lineColor
                                         backing: win.panelColor
                                         property date clock: new Date()

@@ -13,6 +13,7 @@ Item {
     required property string readingLabel
     required property color outline
     required property color backing
+    readonly property bool showingImage: media.toString().length > 0
     property int orientation: 0
     property real zoom: 1
     property real panX: 0
@@ -44,7 +45,7 @@ Item {
             rotation: root.orientation
 
             Loader {
-                active: root.editable
+                active: root.showingImage
                 x: root.mediaRect.x * sourceFrame.width / 480
                 y: root.mediaRect.y * sourceFrame.height / 480
                 width: root.mediaRect.width * sourceFrame.width / 480
@@ -56,7 +57,7 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width * 0.82
                 spacing: 4
-                visible: !root.editable
+                visible: !root.showingImage
                 Label {
                     Layout.fillWidth: true
                     text: root.readingLabel

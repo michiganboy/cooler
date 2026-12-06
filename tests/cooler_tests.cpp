@@ -237,9 +237,14 @@ private slots:
         int refreshes = 0;
         auto hub = [](const QJsonObject &channels, const QJsonArray &modes, const QJsonObject &profiles) {
             return QJsonObject{{"Product", "iCUE LINK System Hub"}, {"GetDevice", QJsonObject{
-                {"devices", channels}, {"GpuTemp", 48}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
+                {"devices", channels}, {"GpuTemp", 48},
+                {"DeviceProfile", QJsonObject{{"LCDModes", QJsonObject{{"1", 10}}}, {"LCDImages", QJsonObject{{"1", "Current"}}}}}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
             }}};
         };
+        QTemporaryDir appliedImages;
+        QVERIFY(appliedImages.isValid());
+        const auto appliedPath = appliedImages.filePath("Current.gif");
+        QVERIFY(write(appliedPath, QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")));
         const QJsonObject profiles{{"static", QJsonObject()}, {"wave", QJsonObject()},
                                    {"liquid-temperature", QJsonObject()}};
         const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}, {"rpm", 1234}};
@@ -288,7 +293,7 @@ private slots:
 
         QTemporaryDir savedGifs;
         QVERIFY(savedGifs.isValid());
-        Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())), nullptr, savedGifs.path());
+        Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())), nullptr, savedGifs.path(), appliedImages.path());
         backend.refresh();
         QTRY_COMPARE(backend.channels().size(), 3);
         QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave"}));
@@ -507,6 +512,10 @@ private slots:
         QVERIFY(lcdName && lcdPicker && preview);
         QCOMPARE(lcdName->property("text").toString(), QString("iCUE LINK TITAN 360 LCD"));
         QVERIFY(!lcdPicker->isVisible());
+        QCOMPARE(preview->property("media").toUrl(), QUrl::fromLocalFile(appliedPath));
+        QVERIFY(preview->property("showingImage").toBool());
+        QVERIFY(preview->property("animated").toBool());
+        QVERIFY(!preview->property("editable").toBool());
         QVERIFY(window->setProperty("lcdDraftMode", 3));
         QVERIFY(preview->property("reading").toString().contains("48"));
         QVERIFY(window->setProperty("lcdDraftMode", 6));

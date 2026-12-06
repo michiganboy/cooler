@@ -71,9 +71,11 @@ QString giphyKeyPath() {
 
 Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {}
 
-Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirectory)
+Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirectory,
+                 const QString &lcdImageDirectory)
     : QObject(parent), m_savedGifPath(gifDirectory.isEmpty()
-        ? QDir::home().filePath(".local/share/cooler/saved-gifs") : gifDirectory), m_engineUrl(engineUrl), m_status("checking") {
+        ? QDir::home().filePath(".local/share/cooler/saved-gifs") : gifDirectory), m_engineUrl(engineUrl),
+      m_lcdImageDirectory(lcdImageDirectory), m_status("checking") {
     QFile key(giphyKeyPath());
     if (key.open(QIODevice::ReadOnly))
         m_giphyKey = QString::fromUtf8(key.read(256)).trimmed();
@@ -136,6 +138,22 @@ void Backend::refresh() {
     });
 }
 
+namespace {
+QUrl appliedLcdImage(const QDir &directory, const QString &name) {
+    static const QRegularExpression validName("^[A-Za-z0-9_-]+$");
+    if (!validName.match(name).hasMatch())
+        return {};
+
+    static const QStringList extensions{"gif", "jpg", "jpeg", "webp", "bmp"};
+    const auto candidates = directory.entryInfoList({name + ".*"}, QDir::Files | QDir::Readable | QDir::NoSymLinks, QDir::Name);
+    for (const auto &image : candidates) {
+        if (image.completeBaseName() == name && extensions.contains(image.suffix().toLower()))
+            return QUrl::fromLocalFile(image.absoluteFilePath());
+    }
+    return {};
+}
+}
+
 void Backend::loadChannels(const QJsonObject &devices) {
     QVariantList channels;
     static const QRegularExpression serialPattern("^[a-zA-Z0-9]{1,64}$");
@@ -181,6 +199,9 @@ void Backend::loadChannels(const QJsonObject &devices) {
             const auto hardwareName = item.value("name").toString().left(60);
             const auto deviceProfile = hubData.value("DeviceProfile").toObject();
             const auto channelKey = QString::number(id);
+            const auto lcdMode = deviceProfile.value("LCDModes").toObject().value(channelKey).toInt(-1);
+            const auto imageName = deviceProfile.value("LCDImages").toObject().value(channelKey).toString();
+            const auto lcdImage = lcd && lcdMode == 10 ? appliedLcdImage(QDir(m_lcdImageDirectory), imageName) : QUrl();
             const auto gpuTemperature = hubData.value("GpuTemp").toDouble(-1);
             const auto override = deviceProfile.value("RGBOverride").toObject().value(channelKey)
                 .toObject().value("0").toObject();
@@ -193,7 +214,8 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 {"override", override.toVariantMap()},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
-                {"lcdMode", deviceProfile.value("LCDModes").toObject().value(channelKey).toInt(-1)},
+                {"lcdMode", lcdMode}, {"lcdImage", lcdImage},
+                {"lcdImageAnimated", lcdImage.path().endsWith(".gif", Qt::CaseInsensitive)},
                 {"lcdRotation", deviceProfile.value("LCDRotations").toObject().value(channelKey).toInt(0)},
                 {"gpuTemperature", gpuTemperature > 0 ? gpuTemperature : -1},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},

@@ -31,7 +31,8 @@ class Backend : public QObject {
 
 public:
     explicit Backend(QObject *parent = nullptr);
-    explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {});
+    explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {},
+                     const QString &lcdImageDirectory = QStringLiteral("/opt/Cooler/state/database/lcd/images"));
     double cpu() const { return m_cpu; }
     QVariantList channels() const { return m_channels; }
     QString status() const { return m_status; }
@@ -100,6 +101,7 @@ private:
     std::unique_ptr<QEventLoopLocker> m_change;
     void loadChannels(const QJsonObject &devices);
     const QUrl m_engineUrl;
+    const QString m_lcdImageDirectory;
     QNetworkAccessManager m_network;
     QVariantList m_channels;
     QVariantList m_fanCurve;
