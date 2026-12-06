@@ -97,5 +97,8 @@
   "Mixed profiles": "ملفات تعريف مختلفة",
   "Select a preset or set a curve to use one profile for this group.": "اختر إعدادًا مسبقًا أو اضبط منحنى لاستخدام ملف تعريف واحد للمجموعة.",
   "Some channels updated. Apply again to retry.": "تم تحديث بعض القنوات. اضغط تطبيق للمحاولة مرة أخرى.",
-  "Run the selected fans at a constant duty percentage.": "شغّل المراوح المحددة بنسبة تشغيل ثابتة."
+  "Run the selected fans at a constant duty percentage.": "شغّل المراوح المحددة بنسبة تشغيل ثابتة.",
+  "Fan speeds": "سرعات المراوح",
+  "Hub %1": "الموزّع %1",
+  "Channel %1": "القناة %1"
 }

@@ -100,5 +100,8 @@
   "Mixed profiles": "Mixed profiles",
   "Select a preset or set a curve to use one profile for this group.": "Select a preset or set a curve to use one profile for this group.",
   "Some channels updated. Apply again to retry.": "Some channels updated. Apply again to retry.",
-  "Run the selected fans at a constant duty percentage.": "Run the selected fans at a constant duty percentage."
+  "Run the selected fans at a constant duty percentage.": "Run the selected fans at a constant duty percentage.",
+  "Fan speeds": "Fan speeds",
+  "Hub %1": "Hub %1",
+  "Channel %1": "Channel %1"
 }

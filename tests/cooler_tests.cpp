@@ -184,8 +184,8 @@ private slots:
         };
         const QJsonObject profiles{{"static", QJsonObject()}, {"wave", QJsonObject()},
                                    {"liquid-temperature", QJsonObject()}};
-        const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}};
-        const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}};
+        const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}, {"rpm", 1234}};
+        const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}, {"rpm", 0}};
         const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"rgb", "static"}};
         const auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
             {"HubOne", hub({{"1", first}}, {"static", "wave", "liquid-temperature"}, profiles)},
@@ -352,6 +352,18 @@ private slots:
         QCOMPARE(backend.fanCurveSensor(), 0);
         QCOMPARE(backend.fanCurve().first().toMap().value("y").toDouble(), 35.0);
         QCOMPARE(backend.fanCurve().last().toMap().value("x").toDouble(), 90.0);
+
+        auto *runningFan = item(window->contentItem(), "fanMonitor/HubOne/1");
+        auto *stoppedFan = item(window->contentItem(), "fanMonitor/HubTwo/2");
+        QVERIFY(runningFan && stoppedFan);
+        QCOMPARE(runningFan->property("speedText").toString(), QString("1,234 RPM"));
+        QCOMPARE(stoppedFan->property("speedText").toString(), QString("0 RPM"));
+        QVERIFY(runningFan->property("running").toBool());
+        QVERIFY(!stoppedFan->property("running").toBool());
+        QVERIFY(!item(window->contentItem(), "fanMonitor/HubTwo/1"));
+        const int beforeRpmRefresh = refreshes;
+        QTRY_VERIFY(refreshes > beforeRpmRefresh);
+        QCOMPARE(item(window->contentItem(), "fanMonitor/HubOne/1"), runningFan);
     }
 
     void readsCpuPackageTemperature() {

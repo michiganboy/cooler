@@ -97,5 +97,8 @@
   "Mixed profiles": "Forskellige profiler",
   "Select a preset or set a curve to use one profile for this group.": "Vælg en forudindstilling eller en kurve for at bruge én profil til gruppen.",
   "Some channels updated. Apply again to retry.": "Nogle kanaler blev opdateret. Anvend igen for at prøve på ny.",
-  "Run the selected fans at a constant duty percentage.": "Kør de valgte ventilatorer med en fast effektprocent."
+  "Run the selected fans at a constant duty percentage.": "Kør de valgte ventilatorer med en fast effektprocent.",
+  "Fan speeds": "Ventilatorhastigheder",
+  "Hub %1": "Hub %1",
+  "Channel %1": "Kanal %1"
 }
