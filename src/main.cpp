@@ -1,6 +1,7 @@
 // cooler — Corsair iCUE LINK temperature monitor and controller.
 
 #include <QGuiApplication>
+#include <QJsonDocument>
 #include <QIcon>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
@@ -22,6 +23,20 @@ int main(int argc, char *argv[]) {
             return 1;
         QTextStream(stdout) << temperature << Qt::endl;
         return 0;
+    }
+
+    if (argc == 2 && QByteArray(argv[1]) == "--metrics") {
+        QCoreApplication app(argc, argv);
+        Backend backend(QUrl(QStringLiteral("http://127.0.0.1:27003")));
+        QObject::connect(&backend, &Backend::changed, &app, [&] {
+            if (!backend.busy()) {
+                QTextStream(stdout) << QJsonDocument(backend.metrics()).toJson(QJsonDocument::Compact) << Qt::endl;
+                app.quit();
+            }
+        });
+        QTimer::singleShot(3000, &app, [&app] { app.exit(1); });
+        QTimer::singleShot(0, &backend, &Backend::refresh);
+        return app.exec();
     }
 
     QGuiApplication app(argc, argv);

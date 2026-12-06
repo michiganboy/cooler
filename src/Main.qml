@@ -54,7 +54,7 @@ ApplicationWindow {
     readonly property var lcdGauge: lcdMode === 100
         ? (lcdDraftMode === 100 && backend.lcdDesign.start ? backend.lcdDesign : lcd.lcdArc || ({})) : ({})
     readonly property real gaugeTemperature: lcdGauge.sensor === 0 ? backend.cpu
-        : lcdGauge.sensor === 1 ? (lcd.gpuTemperature ?? -1) : (lcd.temperature ?? -1)
+        : lcdGauge.sensor === 1 ? backend.gpu : (lcd.temperature ?? -1)
     readonly property bool roomyLcdLayout: width >= 820 && height >= 535
     readonly property bool lcdShowsImage: lcdMode === 10 || lcdMode === 102
     readonly property bool editingLcdImage: lcdShowsImage && backend.lcdMediaSize.width > 0
@@ -705,8 +705,10 @@ ApplicationWindow {
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.lineColor }
                 Caption { text: qsTr("CPU temperature") }
                 Heading { text: win.temperature(backend.cpu); font.pixelSize: 23 }
+                Caption { text: qsTr("GPU temperature") }
+                Heading { text: win.temperature(backend.gpu); font.pixelSize: 23 }
                 Caption { text: qsTr("Coolant temperature") }
-                Heading { text: win.temperature(win.lcd.temperature); font.pixelSize: 23 }
+                Heading { text: win.temperature(backend.coolant); font.pixelSize: 23 }
             }
         }
 
@@ -1339,7 +1341,7 @@ ApplicationWindow {
                                             if (!win.hasOverlayImage)
                                                 return []
                                             const cpu = { label: qsTr("CPU temperature"), value: win.temperature(backend.cpu) }
-                                            const gpu = { label: qsTr("GPU temperature"), value: win.temperature(win.lcd.gpuTemperature) }
+                                            const gpu = { label: qsTr("GPU temperature"), value: win.temperature(backend.gpu) }
                                             const coolant = { label: qsTr("Coolant temperature"), value: win.temperature(win.lcd.temperature) }
                                             switch (win.lcdOverlay) {
                                             case 0: return [coolant]
@@ -1375,9 +1377,9 @@ ApplicationWindow {
                                             case 0: return win.temperature(win.lcd.temperature)
                                             case 1: return win.lcd.rpm >= 0 ? qsTr("%1 RPM").arg(win.lcd.rpm) : "—"
                                             case 2: return win.temperature(backend.cpu)
-                                            case 3: return win.temperature(win.lcd.gpuTemperature)
+                                            case 3: return win.temperature(backend.gpu)
                                             case 4: return win.temperature(win.lcd.temperature)
-                                            case 6: return win.temperature(backend.cpu) + "\n" + win.temperature(win.lcd.gpuTemperature)
+                                            case 6: return win.temperature(backend.cpu) + "\n" + win.temperature(backend.gpu)
                                             case 100: return win.lcdGauge.start ? win.temperature(win.gaugeTemperature) : ""
                                             case 9: return clock.toLocaleTimeString(Qt.locale(translator.language), Locale.ShortFormat)
                                             default: return ""

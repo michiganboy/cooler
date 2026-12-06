@@ -364,7 +364,7 @@ private slots:
                                    {"liquid-temperature", QJsonObject()}};
         const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}, {"rpm", 1234}};
         const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}, {"rpm", 0}};
-        const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"name", "iCUE LINK TITAN 360 LCD"}, {"rgb", "static"}};
+        const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"HasTemps", true}, {"temperature", 38.5}, {"rpm", 2300}, {"LCDSerial", "LCD"}, {"name", "iCUE LINK TITAN 360 LCD"}, {"rgb", "static"}};
         auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
             {"HubOne", hub({{"1", first}}, {"static", "wave", "liquid-temperature"}, profiles)},
             {"HubTwo", hub({{"1", pump}, {"2", second}}, {"static", "wave", "liquid-temperature"}, profiles)}
@@ -411,6 +411,12 @@ private slots:
         Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())), nullptr, savedGifs.path(), appliedImages.path());
         backend.refresh();
         QTRY_COMPARE(backend.channels().size(), 3);
+        QCOMPARE(backend.coolant(), 38.5);
+        QCOMPARE(backend.metrics().value("pump").toInt(), 2300);
+        const auto fanReadings = backend.metrics().value("fans").toArray();
+        QCOMPARE(fanReadings.size(), 2);
+        QCOMPARE(fanReadings.at(0).toObject().value("rpm").toArray(), QJsonArray({1234}));
+        QCOMPARE(fanReadings.at(1).toObject().value("rpm").toArray(), QJsonArray({0}));
         QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave", "liquid-temperature"}));
         QVERIFY(backend.lightingEffects("HubTwo/1").contains("liquid-temperature"));
 
@@ -812,6 +818,24 @@ private slots:
         QVERIFY(save("temp1_input", "47500\n"));
         QVERIFY(save("temp2_input", "89000\n"));
         QCOMPARE(Backend::readCpu(dir.path()), 47.5);
+    }
+
+    void readsDiscreteGpuEdgeTemperature() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const auto addGpu = [&](const QString &name, const QByteArray &vram, const QByteArray &temperature) {
+            const auto path = dir.filePath(name);
+            return QDir().mkpath(path + "/device")
+                && write(path + "/name", "amdgpu\n")
+                && write(path + "/device/mem_info_vram_total", vram)
+                && write(path + "/temp1_label", "edge\n")
+                && write(path + "/temp1_input", temperature)
+                && write(path + "/temp2_input", "91000\n");
+        };
+        QCOMPARE(Backend::readGpu(dir.path()), -1.0);
+        QVERIFY(addGpu("hwmon0", "2147483648\n", "41000\n"));
+        QVERIFY(addGpu("hwmon1", "17179869184\n", "57500\n"));
+        QCOMPARE(Backend::readGpu(dir.path()), 57.5);
     }
 
     void themeFallsBack() {

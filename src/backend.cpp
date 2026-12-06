@@ -121,6 +121,64 @@ double Backend::readCpu(const QString &root) {
     return -1;
 }
 
+double Backend::readGpu(const QString &root) {
+    const QDir monitors(root);
+    double temperature = -1;
+    qulonglong largestVram = 0;
+    for (const auto &monitor : monitors.entryList({"hwmon*"}, QDir::Dirs)) {
+        const QDir path(monitors.filePath(monitor));
+        if (read(path.filePath("name")) != "amdgpu")
+            continue;
+        // Prefer the board with more dedicated memory on systems with both an iGPU and a PCIe card.
+        const auto vram = read(path.filePath("device/mem_info_vram_total")).toULongLong();
+        if (temperature >= 0 && vram <= largestVram)
+            continue;
+        const auto label = read(path.filePath("temp1_label"));
+        if (!label.isEmpty() && label != "edge")
+            continue;
+        bool valid = false;
+        const double reading = read(path.filePath("temp1_input")).toInt(&valid) / 1000.0;
+        if (valid && reading > 0 && reading <= 150) {
+            temperature = reading;
+            largestVram = vram;
+        }
+    }
+    return temperature;
+}
+
+double Backend::coolant() const {
+    for (const auto &channel : m_channels) {
+        const auto item = channel.toMap();
+        const double temperature = item.value("temperature", -1).toDouble();
+        if (item.value("pump").toBool() && temperature > 0 && temperature <= 150)
+            return temperature;
+    }
+    return -1;
+}
+
+QJsonObject Backend::metrics() const {
+    QMap<int, QMap<int, int>> fans;
+    int pump = -1;
+    for (const auto &channel : m_channels) {
+        const auto item = channel.toMap();
+        const int rpm = item.value("rpm", -1).toInt();
+        if (rpm < 0 || rpm > 30000)
+            continue;
+        if (item.value("pump").toBool() && pump < 0)
+            pump = rpm;
+        if (item.value("fan").toBool())
+            fans[item.value("hub").toInt()].insert(item.value("id").toInt(), rpm);
+    }
+    QJsonArray hubs;
+    for (auto hub = fans.cbegin(); hub != fans.cend(); ++hub) {
+        QJsonArray speeds;
+        for (auto rpm : hub.value())
+            speeds.append(rpm);
+        hubs.append(QJsonObject{{"hub", hub.key()}, {"rpm", speeds}});
+    }
+    return {{"cpu", cpu()}, {"gpu", gpu()}, {"coolant", coolant()}, {"pump", pump}, {"fans", hubs}};
+}
+
 void Backend::refresh() {
     if (m_busy)
         return;
@@ -178,6 +236,7 @@ QUrl appliedLcdImage(const QDir &directory, const QString &name) {
 
 void Backend::loadChannels(const QJsonObject &devices) {
     QVariantList channels;
+    m_gpu = -1;
     QVariantMap arc;
     QFile arcProfile(QDir(m_lcdImageDirectory).filePath("../arc.json"));
     if (arcProfile.open(QIODevice::ReadOnly)) {
@@ -215,6 +274,9 @@ void Backend::loadChannels(const QJsonObject &devices) {
             continue;
         ++hubNumber;
         const auto hubData = device.value("GetDevice").toObject();
+        const auto gpuTemperature = hubData.value("GpuTemp").toDouble(-1);
+        if (m_gpu < 0 && gpuTemperature > 0 && gpuTemperature <= 150)
+            m_gpu = gpuTemperature;
         const auto entries = hubData.value("devices").toObject();
         const auto profiles = hubData.value("Rgb").toObject().value("profiles").toObject();
         const bool hasPump = std::any_of(entries.begin(), entries.end(), [](const QJsonValue &entry) {
@@ -240,10 +302,11 @@ void Backend::loadChannels(const QJsonObject &devices) {
             const auto item = entry.toObject();
             const int id = item.value("channelId").toInt(-1);
             const bool lcd = !item.value("LCDSerial").toString().isEmpty();
-            const bool fan = item.value("HasSpeed").toBool() && !item.value("AIO").toBool()
+            const bool pump = item.value("AIO").toBool();
+            const bool fan = item.value("HasSpeed").toBool() && !pump
                 && item.value("description").toString() == "Fan";
             const bool rgb = !item.value("rgb").toString().isEmpty();
-            if (id < 0 || (!lcd && !fan && !rgb))
+            if (id < 0 || (!lcd && !fan && !rgb && !pump))
                 continue;
             const auto label = item.value("label").toString().left(60);
             const auto hardwareName = item.value("name").toString().left(60);
@@ -254,7 +317,6 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 : deviceProfile.value("LCDImages").toObject().value(channelKey).toString();
             const auto lcdImage = lcd && (lcdMode == lcdImageMode || lcdMode == lcdOverlayMode)
                 ? appliedLcdImage(QDir(m_lcdImageDirectory), imageName) : QUrl();
-            const auto gpuTemperature = hubData.value("GpuTemp").toDouble(-1);
             const auto override = deviceProfile.value("RGBOverride").toObject().value(channelKey)
                 .toObject().value("0").toObject();
             const auto startColor = override.value("RGBStartColor").toObject();
@@ -265,13 +327,13 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 {"key", hub.key() + "/" + QString::number(id)}, {"effects", effects}, {"palettes", palettes},
                 {"override", override.toVariantMap()},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
-                {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
+                {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd},
+                {"pump", pump}, {"rpm", item.value("rpm").toInt(-1)},
                 {"lcdMode", lcdMode}, {"lcdImage", lcdImage}, {"lcdArc", arc},
                 {"lcdImageAnimated", lcdMode == lcdImageMode && lcdImage.path().endsWith(".gif", Qt::CaseInsensitive)},
                 {"lcdOverlay", lcdMode == lcdOverlayMode ? overlayMode : -1},
                 {"lcdOverlayMargin", lcdMode == lcdOverlayMode ? qBound(10, overlayProfile.value("margin").toInt(60), 100) : 60},
                 {"lcdRotation", deviceProfile.value("LCDRotations").toObject().value(channelKey).toInt(0)},
-                {"gpuTemperature", gpuTemperature > 0 ? gpuTemperature : -1},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},
                 {"profile", item.value("profile").toString().left(40)},
                 {"hardwareName", hardwareName},
@@ -279,6 +341,8 @@ void Backend::loadChannels(const QJsonObject &devices) {
             });
         }
     }
+    if (m_gpu < 0)
+        m_gpu = readGpu("/sys/class/hwmon");
     m_channels = channels;
 }
 

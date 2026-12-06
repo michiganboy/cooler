@@ -1,1 +1,8 @@
-{"tooltip":"CPU temperature · Open Cooler"}
+{
+  "barTemperatures": "CPU %1  GPU %2  Coolant %3",
+  "cpuTemperature": "CPU temperature  %1",
+  "gpuTemperature": "GPU temperature  %1",
+  "coolantTemperature": "Coolant temperature  %1",
+  "pumpSpeed": "Pump  %1 RPM",
+  "fanSpeeds": "Hub %1 fans  %2 RPM"
+}

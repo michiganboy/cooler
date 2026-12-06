@@ -12,7 +12,7 @@ Cooling opens with **All fans** selected and can apply a preset, fixed speed, or
 
 The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or open **Add GIPHY GIF** to search by keyword and select a thumbnail. Search requires a [GIPHY developer key](https://developers.giphy.com/dashboard/). GIF selections are saved automatically. Open **Saved GIFs** to preview, reopen, or delete them. **Apply to LCD** also saves your framing, and **Save GIF** lets you give the selection a name. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
 
-The top bar reads Linux's CPU sensor every five seconds while visible. The app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
+The app and top bar show CPU, GPU, and coolant temperatures. Hover over the top-bar widget to see temperatures, pump RPM, and fan RPM by hub. The widget refreshes every five seconds while visible, and the app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
 
 | Key | Action |
 | --- | --- |

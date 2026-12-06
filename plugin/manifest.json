@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "id": "james.cooler",
   "name": "Cooler",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "james",
-  "description": "CPU temperature and Corsair cooler controls",
+  "description": "CPU, GPU, and coolant temperatures with fan and pump readings",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Cooler",
-    "description": "CPU temperature and Corsair cooler controls",
+    "description": "CPU, GPU, and coolant temperatures with fan and pump readings",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"

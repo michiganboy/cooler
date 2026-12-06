@@ -22,6 +22,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList savedGifs READ savedGifs NOTIFY savedGifsChanged)
     Q_PROPERTY(QVariantMap lcdDesign READ lcdDesign NOTIFY lcdDesignChanged)
     Q_PROPERTY(double cpu READ cpu NOTIFY changed)
+    Q_PROPERTY(double gpu READ gpu NOTIFY changed)
+    Q_PROPERTY(double coolant READ coolant NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
@@ -37,6 +39,9 @@ public:
     explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {},
                      const QString &lcdImageDirectory = QStringLiteral("/opt/Cooler/state/database/lcd/images"));
     double cpu() const { return m_cpu; }
+    double gpu() const { return m_gpu; }
+    double coolant() const;
+    QJsonObject metrics() const;
     QVariantList channels() const { return m_channels + m_gpuChannels; }
     QString status() const { return m_status; }
     bool busy() const { return m_busy; }
@@ -51,6 +56,7 @@ public:
     static QVariantList giphySearchResults(const QJsonArray &entries);
     static QUrl giphyMediaUrl(const QString &link);
     static double readCpu(const QString &root);
+    static double readGpu(const QString &root);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void preset(const QString &target, int preset);
     Q_INVOKABLE void loadFanCurve(const QString &profile);
@@ -131,6 +137,7 @@ private:
     int m_fanCurveSensor = -1;
     QNetworkReply *m_curveReply = nullptr;
     double m_cpu = -1;
+    double m_gpu = -1;
     QString m_status;
     bool m_busy = false;
 };

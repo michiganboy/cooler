@@ -1,1 +1,8 @@
-{"tooltip":"حرارة المعالج · افتح Cooler"}
+{
+  "barTemperatures": "المعالج %1  الرسوميات %2  السائل %3",
+  "cpuTemperature": "حرارة المعالج  %1",
+  "gpuTemperature": "حرارة معالج الرسوميات  %1",
+  "coolantTemperature": "حرارة سائل التبريد  %1",
+  "pumpSpeed": "المضخة  %1 دورة/دقيقة",
+  "fanSpeeds": "مراوح المحور %1  %2 دورة/دقيقة"
+}
