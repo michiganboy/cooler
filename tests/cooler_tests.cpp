@@ -574,6 +574,16 @@ private slots:
         QTest::keyClick(window, Qt::Key_3);
         QCOMPARE(hex->property("text").toString(), QString("#037f34"));
 
+        auto *themeAccent = item(window->contentItem(), "themeAccentButton");
+        QVERIFY(themeAccent);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          themeAccent->mapToScene(themeAccent->boundingRect().center()).toPoint());
+        const auto accent = theme.accent();
+        QCOMPARE(hex->property("text").toString(), accent.name());
+        QCOMPARE(red->property("text").toString(), QString::number(accent.red()));
+        QCOMPARE(green->property("text").toString(), QString::number(accent.green()));
+        QCOMPARE(blue->property("text").toString(), QString::number(accent.blue()));
+
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }

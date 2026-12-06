@@ -456,26 +456,36 @@ ApplicationWindow {
                             }
                         }
 
-                        Action {
-                            id: applyButton
-                            Layout.alignment: Qt.AlignTrailing
-                            text: qsTr("Apply lighting")
-                            enabled: !backend.busy && win.supportedEffects.includes(win.effectId)
-                                && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
-                                    && greenField.acceptableInput && blueField.acceptableInput))
-                            onClicked: win.applyLighting()
-                            background: Rectangle {
-                                radius: theme.radius
-                                color: applyButton.enabled ? theme.accent : win.panelColor
-                                opacity: applyButton.down ? 0.82 : 1
-                                border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Action {
+                                objectName: "themeAccentButton"
+                                text: qsTr("Use theme accent")
+                                visible: win.effectId === "static"
+                                flat: true
+                                onClicked: win.setColor(Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 1).toString(), "")
                             }
-                            contentItem: Label {
-                                text: applyButton.text
-                                color: applyButton.enabled ? theme.accentForeground : win.mutedColor
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                font.bold: true
+                            Item { Layout.fillWidth: true }
+                            Action {
+                                id: applyButton
+                                text: qsTr("Apply lighting")
+                                enabled: !backend.busy && win.supportedEffects.includes(win.effectId)
+                                    && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
+                                        && greenField.acceptableInput && blueField.acceptableInput))
+                                onClicked: win.applyLighting()
+                                background: Rectangle {
+                                    radius: theme.radius
+                                    color: applyButton.enabled ? theme.accent : win.panelColor
+                                    opacity: applyButton.down ? 0.82 : 1
+                                    border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
+                                }
+                                contentItem: Label {
+                                    text: applyButton.text
+                                    color: applyButton.enabled ? theme.accentForeground : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    font.bold: true
+                                }
                             }
                         }
                     }
