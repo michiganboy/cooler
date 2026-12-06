@@ -21,7 +21,6 @@
   "%1 · Close window": "%1 · Close window",
   "Cancel": "Cancel",
   "Apply": "Apply",
-  "Color %1": "Color %1",
   "%1 · Edit fan curve": "%1 · Edit fan curve",
   "35 °C and below (%)": "35 °C and below (%)",
   "55 °C (%)": "55 °C (%)",
@@ -85,5 +84,11 @@
   "Wave": "Wave",
   "Hub %1 · All lighting": "Hub %1 · All lighting",
   "Channel %1 · %2": "Channel %1 · %2",
-  "Use theme accent": "Use theme accent"
+  "Use theme accent": "Use theme accent",
+  "White": "White",
+  "Amber": "Amber",
+  "Teal": "Teal",
+  "Aqua": "Aqua",
+  "Purple": "Purple",
+  "Pink": "Pink"
 }

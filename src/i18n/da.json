@@ -21,7 +21,6 @@
   "%1 · Close window": "%1 · Luk vinduet",
   "Cancel": "Annuller",
   "Apply": "Anvend",
-  "Color %1": "Farve %1",
   "%1 · Edit fan curve": "%1 · Rediger ventilatorkurve",
   "35 °C and below (%)": "35 °C og derunder (%)",
   "55 °C (%)": "55 °C (%)",
@@ -82,5 +81,11 @@
   "Wave": "Bølge",
   "Hub %1 · All lighting": "Hub %1 · Al belysning",
   "Channel %1 · %2": "Kanal %1 · %2",
-  "Use theme accent": "Brug temaets accentfarve"
+  "Use theme accent": "Brug temaets accentfarve",
+  "White": "Hvid",
+  "Amber": "Rav",
+  "Teal": "Blågrøn",
+  "Aqua": "Aqua",
+  "Purple": "Lilla",
+  "Pink": "Pink"
 }

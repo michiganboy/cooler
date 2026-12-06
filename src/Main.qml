@@ -436,19 +436,50 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     Repeater {
-                                        model: ["#ffffff", "#ff0000", "#f59e0b", "#00ff00", "#008080", "#00ffff", "#0000ff", "#800080", "#ff1493"]
+                                        model: [
+                                            { name: qsTr("White"), hex: "#ffffff" },
+                                            { name: qsTr("Red"), hex: "#ff0000" },
+                                            { name: qsTr("Amber"), hex: "#f59e0b" },
+                                            { name: qsTr("Green"), hex: "#00ff00" },
+                                            { name: qsTr("Teal"), hex: "#008080" },
+                                            { name: qsTr("Aqua"), hex: "#00ffff" },
+                                            { name: qsTr("Blue"), hex: "#0000ff" },
+                                            { name: qsTr("Purple"), hex: "#800080" },
+                                            { name: qsTr("Pink"), hex: "#ff1493" }
+                                        ]
                                         delegate: Action {
                                             id: swatch
-                                            required property string modelData
+                                            required property var modelData
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 30
-                                            Accessible.name: qsTr("Color %1").arg(modelData)
-                                            onClicked: win.setColor(modelData, "")
-                                            background: Rectangle {
-                                                color: swatch.modelData
-                                                radius: Math.min(4, theme.radius)
-                                                border.width: swatch.activeFocus || swatch.modelData === win.draftColor.toString() ? 2 : 1
-                                                border.color: win.lineColor
+                                            Layout.preferredWidth: 56
+                                            Layout.preferredHeight: 48
+                                            Layout.minimumWidth: 0
+                                            padding: 0
+                                            leftPadding: 0
+                                            rightPadding: 0
+                                            topInset: 0
+                                            bottomInset: 0
+                                            text: modelData.name
+                                            onClicked: win.setColor(modelData.hex, "")
+                                            background: Item {}
+                                            contentItem: ColumnLayout {
+                                                spacing: 5
+                                                Rectangle {
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: 22
+                                                    color: swatch.modelData.hex
+                                                    radius: Math.min(4, theme.radius)
+                                                    border.width: swatch.activeFocus || color.toString() === win.draftColor.toString() ? 2 : 1
+                                                    border.color: swatch.activeFocus ? theme.foreground : win.lineColor
+                                                }
+                                                Caption {
+                                                    Layout.fillWidth: true
+                                                    Layout.minimumWidth: 0
+                                                    text: swatch.text
+                                                    font.pixelSize: 11
+                                                    horizontalAlignment: Text.AlignHCenter
+                                                    wrapMode: Text.Wrap
+                                                }
                                             }
                                         }
                                     }
