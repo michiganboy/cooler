@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "james.cooler",
+  "name": "Cooler",
+  "version": "1.0.0",
+  "author": "james",
+  "description": "CPU temperature and Corsair cooler controls",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Cooler",
+    "description": "CPU temperature and Corsair cooler controls",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

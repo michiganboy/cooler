@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+refresh_devices() {
+    udevadm control --reload-rules
+    for device in /sys/class/hidraw/hidraw*; do
+        if grep -Eq '^HID_ID=0003:00001B1C:00000C(3F|4E)$' "$device/device/uevent"; then
+            udevadm trigger --action=change "$device"
+        fi
+    done
+    udevadm settle --timeout=30
+}
+
+if [[ ${1:-} == --refresh-devices ]]; then
+    refresh_devices
+    systemctl restart OpenLinkHub.service
+    exit
+fi
+
+# Install the official release under a dedicated service account, with access
+# scoped to the LINK hubs and the AIO LCD detected on this desktop.
+archive=${1:?Pass the official OpenLinkHub 0.9.6 amd64 archive}
+if [[ -e /opt/OpenLinkHub || -e /etc/systemd/system/OpenLinkHub.service || -e /etc/udev/rules.d/99-cooler-openlinkhub.rules ]]; then
+    echo 'An existing OpenLinkHub installation or Cooler rule needs to be reviewed first.' >&2
+    exit 1
+fi
+
+staging=$(mktemp -d /opt/.cooler-openlinkhub.XXXXXXXX)
+trap 'rm -rf -- "$staging"' EXIT
+install -m 0600 "$archive" "$staging/release.tgz"
+printf '%s  %s\n' fae4a900fe56882618887e148c02bfa038fcf71467e175ad471d936fff9557ec "$staging/release.tgz" | sha256sum -c -
+tar --extract --gzip --file "$staging/release.tgz" --directory "$staging" --no-same-owner --no-same-permissions
+
+if ! getent passwd openlinkhub >/dev/null; then
+    useradd --system --user-group --shell /usr/bin/nologin openlinkhub
+fi
+chown -R openlinkhub:openlinkhub "$staging/OpenLinkHub"
+install -o root -g root -m 0644 "$staging/OpenLinkHub/OpenLinkHub.service" /etc/systemd/system/OpenLinkHub.service
+
+awk '/idProduct.*0c3f|idProduct.*0c4e/' "$staging/OpenLinkHub/99-openlinkhub.rules" > "$staging/hid.rules"
+test "$(wc -l < "$staging/hid.rules")" -eq 2
+install -m 0644 "$staging/hid.rules" /etc/udev/rules.d/99-cooler-openlinkhub.rules
+mv -T "$staging/OpenLinkHub" /opt/OpenLinkHub
+
+systemctl daemon-reload
+refresh_devices
+systemctl enable --now OpenLinkHub.service

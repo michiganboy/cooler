@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cooler
+Comment=Monitor temperatures and control the Corsair iCUE LINK cooler
+Comment[da]=Overvåg temperaturer, og styr Corsair iCUE LINK-køleren
+Comment[ar]=راقب درجات الحرارة وتحكم في مبرد Corsair iCUE LINK
+Exec=cooler
+Icon=cooler
+Terminal=false
+Categories=Utility;
+StartupWMClass=cooler
