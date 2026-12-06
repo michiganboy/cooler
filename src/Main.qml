@@ -266,7 +266,7 @@ ApplicationWindow {
         required property var channel
         objectName: channel ? "fanMonitor/" + channel.key : ""
         readonly property int rpm: channel ? channel.rpm : -1
-        readonly property bool running: visible && win.active && rpm > 0
+        readonly property bool running: visible && win.visible && win.visibility !== Window.Minimized && rpm > 0
         readonly property real spinSpeed: Math.min(1200, Math.max(0, rpm) * 0.5)
         readonly property string reading: rpm >= 0
             ? rpm.toLocaleString(Qt.locale(translator.language), "f", 0) : "—"

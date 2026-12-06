@@ -375,6 +375,23 @@ private slots:
         QTRY_COMPARE(runningFan->property("speedText").toString(), QString("2,000 RPM"));
         QVERIFY(runningFan->property("spinSpeed").toDouble() > initialSpinSpeed);
         QCOMPARE(item(window->contentItem(), "fanMonitor/HubOne/1"), runningFan);
+
+        QQuickWindow other;
+        other.resize(100, 100);
+        other.show();
+        other.requestActivate();
+        QTRY_VERIFY(!window->isActive());
+        QVERIFY(runningFan->property("running").toBool());
+
+        const double beforeHover = runningRotor->rotation();
+        QTest::mouseMove(window, runningRotor->mapToScene(runningRotor->boundingRect().center()).toPoint());
+        QTRY_VERIFY(runningRotor->rotation() != beforeHover);
+        QCOMPARE(stoppedRotor->rotation(), 0.0);
+
+        window->requestActivate();
+        QTRY_VERIFY(window->isActive());
+        QTest::keyClick(window, Qt::Key_L);
+        QTRY_VERIFY(!runningFan->property("running").toBool());
     }
 
     void readsCpuPackageTemperature() {
