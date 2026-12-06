@@ -143,5 +143,6 @@
   "Could not save the GIF.": "Kunne ikke gemme GIF'en.",
   "Confirm deletion": "Bekræft sletning",
   "Delete": "Slet",
-  "Untitled GIF": "GIF uden navn"
+  "Untitled GIF": "GIF uden navn",
+  "Delete “%1” from Saved GIFs?": "Slet “%1” fra Gemte GIF’er?"
 }

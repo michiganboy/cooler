@@ -239,6 +239,27 @@ ApplicationWindow {
     component Action: Button {
         Material.roundedScale: theme.radius
     }
+    component LcdAction: Action {
+        id: lcdAction
+        property bool primary: false
+        contentItem: Label {
+            text: lcdAction.text
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: !lcdAction.enabled ? win.mutedColor : lcdAction.primary ? theme.accentForeground : theme.accent
+            font.bold: lcdAction.primary
+        }
+        background: Rectangle {
+            implicitWidth: 96
+            implicitHeight: 40
+            radius: theme.radius
+            color: lcdAction.enabled && lcdAction.primary ? theme.accent
+                : lcdAction.enabled && (lcdAction.hovered || lcdAction.visualFocus) ? win.panelColor : "transparent"
+            border.color: lcdAction.enabled ? theme.accent : win.lineColor
+            opacity: lcdAction.down ? 0.8 : 1
+        }
+    }
     component Heading: Label {
         font.bold: true
         font.pixelSize: 19
@@ -1075,7 +1096,8 @@ ApplicationWindow {
                                 onActivated: index => win.lcdDraftMode = model[index].id
                             }
 
-                            Action {
+                            LcdAction {
+                                primary: true
                                 text: qsTr("Apply to LCD")
                                 Layout.preferredHeight: lcdModePicker.implicitHeight
                                 enabled: win.lcdIndex >= 0 && !backend.busy
@@ -1159,19 +1181,19 @@ ApplicationWindow {
                                             Layout.fillWidth: true
                                             spacing: 8
                                             enabled: win.lcdIndex >= 0 && !backend.busy
-                                            Action {
+                                            LcdAction {
                                                 Layout.fillWidth: true
                                                 text: qsTr("Choose image")
                                                 onClicked: backend.chooseLcdImage()
                                             }
-                                            Action {
+                                            LcdAction {
                                                 Layout.fillWidth: true
                                                 text: qsTr("Add GIPHY GIF")
                                                 onClicked: giphyDialog.open()
                                             }
                                             RowLayout {
                                                 Layout.fillWidth: true
-                                                Action {
+                                                LcdAction {
                                                     Layout.fillWidth: true
                                                     objectName: "openSavedGifs"
                                                     text: qsTr("Saved GIFs")
@@ -1180,7 +1202,7 @@ ApplicationWindow {
                                                         savedGifsDialog.open()
                                                     }
                                                 }
-                                                Action {
+                                                LcdAction {
                                                     visible: win.editingLcdImage && backend.lcdMediaAnimated
                                                     text: qsTr("Save GIF")
                                                     onClicked: {
@@ -1203,7 +1225,7 @@ ApplicationWindow {
                                                 onMoved: lcdPreview.changeZoom(value)
                                             }
                                         }
-                                        Action {
+                                        LcdAction {
                                             visible: win.editingLcdImage
                                             Layout.alignment: Qt.AlignRight
                                             text: qsTr("Reset framing")
@@ -1235,10 +1257,8 @@ ApplicationWindow {
         width: Math.min(560, win.width - 40)
         property bool saving: false
         property string errorText: ""
-        property string removingId: ""
         onOpened: {
             errorText = ""
-            removingId = ""
             if (saving) {
                 gifName.clear()
                 gifName.forceActiveFocus()
@@ -1272,7 +1292,7 @@ ApplicationWindow {
                 Layout.preferredHeight: Math.min(Math.ceil(count / 3), 2) * cellHeight
                 visible: !savedGifsDialog.saving && count > 0
                 cellWidth: (width - 12) / 3
-                cellHeight: 164
+                cellHeight: 144
                 clip: true
                 model: backend.savedGifs
                 ScrollBar.vertical: ScrollBar {}
@@ -1282,66 +1302,79 @@ ApplicationWindow {
                     width: savedGifList.cellWidth - 8
                     height: savedGifList.cellHeight - 8
                     spacing: 2
-                    Button {
-                        id: savedPreview
+                    Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 80
-                        enabled: !backend.busy
-                        padding: 3
-                        Accessible.name: savedTile.modelData.name
-                        background: Rectangle {
-                            color: win.panelColor
-                            radius: theme.radius
-                            border.color: savedPreview.hovered || savedPreview.visualFocus ? theme.accent : win.lineColor
+                        Button {
+                            id: savedPreview
+                            anchors.fill: parent
+                            enabled: !backend.busy
+                            padding: 0
+                            Accessible.name: savedTile.modelData.name
+                            background: Item {}
+                            contentItem: AnimatedImage {
+                                objectName: "savedGifAnimation"
+                                source: savedTile.modelData.media
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                cache: false
+                                playing: savedGifsDialog.opened && visible
+                            }
+                            onClicked: {
+                                const draft = backend.openSavedGif(savedTile.modelData.id)
+                                if (draft.name) {
+                                    lcdPreview.changeZoom(draft.zoom)
+                                    lcdPreview.panX = draft.x
+                                    lcdPreview.panY = draft.y
+                                    savedGifsDialog.close()
+                                } else {
+                                    savedGifsDialog.errorText = qsTr("Could not open the saved GIF.")
+                                }
+                            }
                         }
-                        contentItem: AnimatedImage {
-                            objectName: "savedGifAnimation"
-                            source: savedTile.modelData.media
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            cache: false
-                            playing: savedGifsDialog.opened && visible
-                        }
-                        onClicked: {
-                            const draft = backend.openSavedGif(savedTile.modelData.id)
-                            if (draft.name) {
-                                lcdPreview.changeZoom(draft.zoom)
-                                lcdPreview.panX = draft.x
-                                lcdPreview.panY = draft.y
-                                savedGifsDialog.close()
-                            } else {
-                                savedGifsDialog.errorText = qsTr("Could not open the saved GIF.")
+                        Button {
+                            id: deleteGifIcon
+                            objectName: "deleteSavedGif"
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            LayoutMirroring.enabled: false
+                            width: 30
+                            height: 30
+                            padding: 0
+                            enabled: !backend.busy
+                            text: "×"
+                            Accessible.name: qsTr("Delete")
+                            ToolTip.visible: hovered
+                            ToolTip.text: qsTr("Delete")
+                            contentItem: Label {
+                                text: deleteGifIcon.text
+                                color: theme.foreground
+                                font.pixelSize: 23
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle {
+                                radius: width / 2
+                                color: theme.background
+                                border.color: deleteGifIcon.hovered || deleteGifIcon.visualFocus ? theme.accent : win.lineColor
+                            }
+                            onClicked: {
+                                confirmGifDeletion.gifId = savedTile.modelData.id
+                                confirmGifDeletion.gifTitle = savedTile.modelData.name
+                                confirmGifDeletion.open()
                             }
                         }
                     }
                     Caption {
                         Layout.fillWidth: true
+                        color: savedPreview.visualFocus ? theme.accent : win.mutedColor
                         text: savedTile.modelData.name
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter
                     }
-                    Action {
-                        Layout.alignment: Qt.AlignHCenter
-                        text: savedGifsDialog.removingId === savedTile.modelData.id ? qsTr("Confirm deletion") : qsTr("Delete")
-                        enabled: !backend.busy
-                        onClicked: {
-                            if (savedGifsDialog.removingId !== savedTile.modelData.id) {
-                                savedGifsDialog.removingId = savedTile.modelData.id
-                                return
-                            }
-                            const zoom = lcdPreview.zoom
-                            const x = lcdPreview.panX
-                            const y = lcdPreview.panY
-                            const removed = backend.removeSavedGif(savedTile.modelData.id)
-                            lcdPreview.changeZoom(zoom)
-                            lcdPreview.panX = x
-                            lcdPreview.panY = y
-                            savedGifsDialog.removingId = ""
-                            savedGifsDialog.errorText = removed ? "" : qsTr("Could not remove the saved GIF.")
-                        }
-                    }
+
                 }
             }
             Caption {
@@ -1353,9 +1386,10 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                Action { text: qsTr("Cancel"); onClicked: savedGifsDialog.close() }
-                Action {
+                LcdAction { text: qsTr("Cancel"); onClicked: savedGifsDialog.close() }
+                LcdAction {
                     id: saveGifAction
+                    primary: true
                     visible: savedGifsDialog.saving
                     text: qsTr("Save GIF")
                     enabled: gifName.text.trim().length > 0 && !backend.busy
@@ -1364,6 +1398,61 @@ ApplicationWindow {
                             savedGifsDialog.close()
                         else
                             savedGifsDialog.errorText = qsTr("Could not save the GIF.")
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: confirmGifDeletion
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(380, win.width - 40)
+        padding: 20
+        modal: true
+        focus: true
+        property string gifId: ""
+        property string gifTitle: ""
+        onOpened: cancelGifDeletion.forceActiveFocus()
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: qsTr("Confirm deletion") }
+            Label {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                text: qsTr("Delete “%1” from Saved GIFs?").arg(confirmGifDeletion.gifTitle)
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                LcdAction {
+                    id: cancelGifDeletion
+                    text: qsTr("Cancel")
+                    onClicked: confirmGifDeletion.close()
+                }
+                LcdAction {
+                    primary: true
+                    objectName: "confirmDeleteSavedGif"
+                    text: qsTr("Delete")
+                    enabled: !backend.busy
+                    onClicked: {
+                        const zoom = lcdPreview.zoom
+                        const x = lcdPreview.panX
+                        const y = lcdPreview.panY
+                        const removed = backend.removeSavedGif(confirmGifDeletion.gifId)
+                        lcdPreview.changeZoom(zoom)
+                        lcdPreview.panX = x
+                        lcdPreview.panY = y
+                        savedGifsDialog.errorText = removed ? "" : qsTr("Could not remove the saved GIF.")
+                        confirmGifDeletion.close()
                     }
                 }
             }
@@ -1407,13 +1496,14 @@ ApplicationWindow {
                     maximumLength: 50
                     onAccepted: if (searchGifs.enabled) searchGifs.clicked()
                 }
-                Action {
+                LcdAction {
                     id: searchGifs
+                    primary: true
                     text: qsTr("Search")
                     enabled: giphyQuery.text.trim().length > 0 && backend.giphyStatus !== "searching"
                     onClicked: backend.searchGiphy(giphyQuery.text)
                 }
-                Action {
+                LcdAction {
                     text: qsTr("API key")
                     enabled: backend.giphyStatus !== "searching"
                     onClicked: {
@@ -1440,12 +1530,13 @@ ApplicationWindow {
                     maximumLength: 256
                     onAccepted: if (saveKey.enabled) saveKey.clicked()
                 }
-                Action {
+                LcdAction {
                     text: qsTr("Get a key")
                     onClicked: backend.giphyDeveloper()
                 }
-                Action {
+                LcdAction {
                     id: saveKey
+                    primary: true
                     text: qsTr("Save key")
                     enabled: giphyKey.text.trim().length > 0
                     onClicked: {
@@ -1521,7 +1612,7 @@ ApplicationWindow {
                     Accessible.name: "Powered by GIPHY"
                 }
                 Item { Layout.fillWidth: true }
-                Action { text: qsTr("Cancel"); onClicked: giphyDialog.close() }
+                LcdAction { text: qsTr("Cancel"); onClicked: giphyDialog.close() }
             }
 
         }

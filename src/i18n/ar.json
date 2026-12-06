@@ -143,5 +143,6 @@
   "Could not save the GIF.": "تعذر حفظ صورة GIF.",
   "Confirm deletion": "أكّد الحذف",
   "Delete": "احذف",
-  "Untitled GIF": "صورة GIF بلا اسم"
+  "Untitled GIF": "صورة GIF بلا اسم",
+  "Delete “%1” from Saved GIFs?": "هل تريد حذف «%1» من صور GIF المحفوظة؟"
 }

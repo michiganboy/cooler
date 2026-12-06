@@ -146,5 +146,6 @@
   "Could not save the GIF.": "Could not save the GIF.",
   "Confirm deletion": "Confirm deletion",
   "Delete": "Delete",
-  "Untitled GIF": "Untitled GIF"
+  "Untitled GIF": "Untitled GIF",
+  "Delete “%1” from Saved GIFs?": "Delete “%1” from Saved GIFs?"
 }

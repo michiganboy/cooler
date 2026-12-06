@@ -570,6 +570,25 @@ private slots:
                           thumbnail->mapToScene(thumbnail->boundingRect().center()).toPoint());
         QCOMPARE(preview->property("zoom").toDouble(), 1.5);
         QCOMPARE(preview->property("panX").toDouble(), 0.2);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          openGallery->mapToScene(openGallery->boundingRect().center()).toPoint());
+        QTRY_VERIFY(item(window->contentItem(), "deleteSavedGif"));
+        auto *deleteIcon = item(window->contentItem(), "deleteSavedGif");
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          deleteIcon->mapToScene(deleteIcon->boundingRect().center()).toPoint());
+        QTRY_VERIFY(item(window->contentItem(), "confirmDeleteSavedGif"));
+        QCOMPARE(backend.savedGifs().size(), 1);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(backend.savedGifs().size(), 1);
+        QTRY_VERIFY(item(window->contentItem(), "deleteSavedGif"));
+        deleteIcon = item(window->contentItem(), "deleteSavedGif");
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          deleteIcon->mapToScene(deleteIcon->boundingRect().center()).toPoint());
+        QTRY_VERIFY(item(window->contentItem(), "confirmDeleteSavedGif"));
+        auto *confirmDelete = item(window->contentItem(), "confirmDeleteSavedGif");
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          confirmDelete->mapToScene(confirmDelete->boundingRect().center()).toPoint());
+        QTRY_VERIFY(backend.savedGifs().isEmpty());
     }
 
     void readsCpuPackageTemperature() {
