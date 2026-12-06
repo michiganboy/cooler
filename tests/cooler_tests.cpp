@@ -172,7 +172,7 @@ class CoolerTests : public QObject {
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
 
-    void lightingSpansOnlyFansOnBothHubs() {
+    void lightingTargetsFansAndHubs() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         QList<QPair<QByteArray, QJsonObject>> writes;
@@ -235,6 +235,26 @@ private slots:
         QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({2}));
 
         writes.clear();
+        QVERIFY(backend.lightingEffects("hub/HubTwo").contains("liquid-temperature"));
+        backend.lighting("hub/HubTwo", "wave", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 1);
+        QCOMPARE(writes.at(0).first, "/api/color");
+        QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(0).second.value("channelIds").toArray(), QJsonArray({1, 2}));
+
+        writes.clear();
+        backend.lighting("hub/HubTwo", "static", "#017fdd");
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 3);
+        QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(0).second.value("channelId").toInt(), 1);
+        QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(1).second.value("channelId").toInt(), 2);
+
+        writes.clear();
         backend.lighting("fans", "static", "#017fdd");
         QTRY_VERIFY(!backend.busy());
         QCOMPARE(backend.status(), "applied");
@@ -263,6 +283,19 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *targetPicker = item(window->contentItem(), "lightingTargetPicker");
+        QVERIFY(targetPicker);
+        QTRY_COMPARE(targetPicker->property("count").toInt(), 6);
+        const QStringList expectedTargets{
+            "All fans", "Hub 1 · All lighting", "Hub 1 · Channel 1 · ",
+            "Hub 2 · All lighting", "Hub 2 · Channel 1 · ", "Hub 2 · Channel 2 · "
+        };
+        for (int index = 0; index < expectedTargets.size(); ++index) {
+            QString entry;
+            QVERIFY(QMetaObject::invokeMethod(targetPicker, "textAt", Q_RETURN_ARG(QString, entry), Q_ARG(int, index)));
+            QCOMPARE(entry, expectedTargets.at(index));
+        }
+
         auto *picker = item(window->contentItem(), "effectPicker");
         auto *timer = window->findChild<QObject *>("hardwareRefresh");
         QVERIFY(picker && timer);

@@ -198,7 +198,12 @@ QList<QVariantMap> Backend::lightingTargets(const QString &target) const {
     QList<QVariantMap> targets;
     for (const auto &channel : m_channels) {
         const auto item = channel.toMap();
-        if (item.value("rgb").toBool() && (target == "fans" ? item.value("fan").toBool() : item.value("key") == target))
+        if (!item.value("rgb").toBool())
+            continue;
+        const bool matches = target == "fans"
+            ? item.value("fan").toBool()
+            : item.value("key") == target || target == "hub/" + item.value("device").toString();
+        if (matches)
             targets.append(item);
     }
     return targets;

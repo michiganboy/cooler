@@ -33,6 +33,27 @@ ApplicationWindow {
     readonly property var displays: channels.filter(channel => channel.lcd)
     readonly property var lightingChannels: channels.filter(channel => channel.rgb)
     readonly property var lightingFans: lightingChannels.filter(channel => channel.fan)
+    readonly property var lightingGroups: {
+        const entries = [{ key: "fans", name: qsTr("All fans"), kind: "group" }]
+        const hubs = new Map()
+        for (const channel of lightingChannels) {
+            if (!hubs.has(channel.device))
+                hubs.set(channel.device, [])
+            hubs.get(channel.device).push(channel)
+        }
+        for (const [device, members] of hubs) {
+            entries.push({ key: "hub/" + device, name: qsTr("Hub %1 · All lighting").arg(members[0].hub), kind: "group" })
+            for (const channel of members.sort((left, right) => left.id - right.id)) {
+                entries.push({
+                    key: channel.key,
+                    name: win.channelName(channel),
+                    menuName: qsTr("Channel %1 · %2").arg(channel.id).arg(channel.name),
+                    kind: "child"
+                })
+            }
+        }
+        return entries
+    }
     readonly property var fan: fans.find(channel => channel.key === fanKey) || fans[0] || ({})
     readonly property var lcd: displays.find(channel => channel.key === lcdKey) || displays[0] || ({})
     readonly property int fanIndex: channels.findIndex(channel => channel.key === fan.key)
@@ -88,11 +109,14 @@ ApplicationWindow {
 
     function selectTarget(key) {
         lightingTarget = key
-        const channel = lightingChannels.find(item => item.key === key)
-        const first = lightingFans[0]
-        const sharedColor = first && lightingFans.every(item => item.color === first.color) ? first.color : "#ffffff"
-        effectId = channel && supportedEffects.includes(channel.effect) ? channel.effect : "static"
-        setColor(channel ? channel.color : sharedColor, "")
+        const selected = key === "fans" ? lightingFans
+            : lightingChannels.filter(channel => channel.key === key || "hub/" + channel.device === key)
+        const first = selected[0]
+        const sharedEffect = first && selected.every(channel => channel.effect === first.effect)
+            && supportedEffects.includes(first.effect) ? first.effect : "static"
+        const sharedColor = first && selected.every(channel => channel.color === first.color) ? first.color : "#ffffff"
+        effectId = sharedEffect
+        setColor(sharedColor, "")
     }
 
     function applyLighting() {
@@ -171,7 +195,10 @@ ApplicationWindow {
             highlighted: control.highlightedIndex === index
             required property int index
             contentItem: Label {
-                text: option.modelData.name
+                text: option.modelData.menuName || option.modelData.name
+                font.bold: option.modelData.kind === "group"
+                leftPadding: !win.rightToLeft && option.modelData.kind === "child" ? 18 : 0
+                rightPadding: win.rightToLeft && option.modelData.kind === "child" ? 18 : 0
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
@@ -312,11 +339,10 @@ ApplicationWindow {
                                 Caption { text: qsTr("Apply to") }
                                 Picker {
                                     id: lightingTargetPicker
+                                    objectName: "lightingTargetPicker"
                                     property bool initialized: false
                                     textRole: "name"
-                                    model: [{ key: "fans", name: qsTr("All fans") }].concat(win.lightingChannels.map(channel => ({
-                                        key: channel.key, name: win.channelName(channel)
-                                    })))
+                                    model: win.lightingGroups
                                     currentIndex: Math.max(0, model.findIndex(item => item.key === win.lightingTarget))
                                     enabled: win.lightingChannels.length > 0 && !backend.busy
                                     onActivated: index => win.selectTarget(model[index].key)
