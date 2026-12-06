@@ -637,6 +637,28 @@ private slots:
         QVERIFY(source.save(sourcePath));
         QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(sourcePath)));
         QVERIFY(preview->property("editable").toBool());
+        auto *overlayPicker = item(window->contentItem(), "lcdOverlayPicker");
+        QVERIFY(overlayPicker);
+        auto *overlayMenu = overlayPicker->property("popup").value<QObject *>();
+        QVERIFY(overlayMenu);
+        QTRY_VERIFY(overlayPicker->isEnabled());
+        QVERIFY(QMetaObject::invokeMethod(overlayMenu, "open"));
+        QTRY_VERIFY(overlayMenu->property("opened").toBool());
+        timer->setProperty("interval", 50);
+        const int beforeOverlayMenu = refreshes;
+        QTest::qWait(200);
+        QCOMPARE(refreshes, beforeOverlayMenu);
+        QVERIFY(overlayMenu->property("opened").toBool());
+
+        const auto *gpuOverlay = item(window->contentItem(), "lcdOverlayPicker/row/4");
+        QVERIFY(gpuOverlay);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          gpuOverlay->mapToScene(gpuOverlay->boundingRect().center()).toPoint());
+        QCOMPARE(window->property("lcdOverlayChoice").toInt(), 3);
+        QTRY_VERIFY(!overlayMenu->property("visible").toBool());
+        QTRY_VERIFY(refreshes > beforeOverlayMenu);
+        timer->setProperty("interval", 4000);
+        QVERIFY(window->setProperty("lcdOverlayChoice", -1));
         QCOMPARE(preview->property("mediaRect").toRect(), QRect(0, 120, 480, 240));
         QVERIFY(preview->setProperty("zoom", 2.0));
         QVERIFY(preview->setProperty("panY", 0.25));
@@ -1013,6 +1035,7 @@ private slots:
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                               aiKind->mapToScene(aiKind->boundingRect().center()).toPoint());
             QTRY_VERIFY(menu->property("opened").toBool());
+            QVERIFY(window->property("menuOpen").toBool());
             const auto rowName = QString("aiKind/row/%1").arg(index);
             QTRY_VERIFY(item(window->contentItem(), rowName));
             const auto *row = item(window->contentItem(), rowName);
@@ -1023,6 +1046,8 @@ private slots:
                               row->mapToScene(row->boundingRect().center()).toPoint());
             QTRY_COMPARE(aiKind->property("currentValue").toString(), modes.at(index));
         }
+
+        QTRY_VERIFY(!window->property("menuOpen").toBool());
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

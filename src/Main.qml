@@ -96,10 +96,16 @@ ApplicationWindow {
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
     ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
     readonly property bool typing: aiDialog.opened || giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
-    // Refresh replaces the picker models. Keep them stable while a menu is open.
-    readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
-        || fanPicker.popup.visible || lcdPicker.popup.visible || lcdModePicker.popup.visible
+    // Refresh replaces picker models. The shared Picker pauses it while its popup is visible.
+    property var openPickers: []
+    readonly property bool menuOpen: openPickers.length > 0
 
+    function trackPicker(picker, shown) {
+        if (shown && !openPickers.includes(picker))
+            openPickers = openPickers.concat(picker)
+        else if (!shown && openPickers.includes(picker))
+            openPickers = openPickers.filter(item => item !== picker)
+    }
 
     function temperature(value) {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
@@ -316,6 +322,9 @@ ApplicationWindow {
     }
     component Picker: ComboBox {
         id: control
+        readonly property bool menuVisible: !!popup && popup.visible
+        onMenuVisibleChanged: win.trackPicker(control, menuVisible)
+        Component.onDestruction: if (win) win.trackPicker(control, false)
         Layout.fillWidth: true
         Material.roundedScale: theme.radius
         contentItem: Label {
