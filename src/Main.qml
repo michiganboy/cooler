@@ -436,7 +436,7 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     Repeater {
-                                        model: ["#ffffff", "#ff0000", "#f59e0b", "#00ff00", "#008080", "#00ffff", "#0000ff", "#800080", "#ffc0cb"]
+                                        model: ["#ffffff", "#ff0000", "#f59e0b", "#00ff00", "#008080", "#00ffff", "#0000ff", "#800080", "#ff1493"]
                                         delegate: Action {
                                             id: swatch
                                             required property string modelData
