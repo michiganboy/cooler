@@ -267,6 +267,7 @@ ApplicationWindow {
         objectName: channel ? "fanMonitor/" + channel.key : ""
         readonly property int rpm: channel ? channel.rpm : -1
         readonly property bool running: visible && win.active && rpm > 0
+        readonly property real spinSpeed: Math.min(1200, Math.max(0, rpm) * 0.5)
         readonly property string reading: rpm >= 0
             ? rpm.toLocaleString(Qt.locale(translator.language), "f", 0) : "—"
         readonly property string speedText: rpm >= 0 ? qsTr("%1 RPM").arg(reading) : "—"
@@ -276,8 +277,8 @@ ApplicationWindow {
         Accessible.name: channel ? win.channelName(channel) + ", " + speedText : ""
 
         Rectangle {
-            Layout.preferredWidth: 32
-            Layout.preferredHeight: 32
+            Layout.preferredWidth: 49
+            Layout.preferredHeight: 49
             Layout.alignment: Qt.AlignHCenter
             radius: width / 2
             color: Qt.alpha(theme.accent, tile.rpm > 0 ? 0.08 : 0.025)
@@ -285,9 +286,10 @@ ApplicationWindow {
 
             Canvas {
                 id: rotor
+                objectName: tile.objectName + "/rotor"
                 anchors.centerIn: parent
-                width: 27
-                height: 27
+                width: 42
+                height: 42
                 readonly property color blades: tile.rpm > 0 ? theme.accent : win.mutedColor
                 onBladesChanged: requestPaint()
                 onPaint: {
@@ -311,13 +313,10 @@ ApplicationWindow {
                     ctx.fill()
                 }
 
-                RotationAnimator on rotation {
+                FrameAnimation {
                     running: tile.running
-                    loops: Animation.Infinite
-                    from: 0
-                    to: 360
-                    // Keep the blades readable at display refresh rates. The label gives the actual RPM.
-                    duration: Math.round(Math.max(450, Math.min(1900, 1100000 / Math.max(1, tile.rpm))))
+                    // Integrate the latest RPM without restarting the blade position at each refresh.
+                    onTriggered: rotor.rotation = (rotor.rotation + tile.spinSpeed * Math.min(frameTime, 0.05)) % 360
                 }
             }
         }
@@ -333,7 +332,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
-            font.pixelSize: 12
+            font.pixelSize: 14
             font.bold: true
             text: tile.reading
         }
@@ -643,7 +642,7 @@ ApplicationWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 14
+                        spacing: 10
                         visible: win.section === 1
 
                         RowLayout {
@@ -678,236 +677,248 @@ ApplicationWindow {
                             }
                         }
 
-                        GridLayout {
+                        Rectangle {
                             Layout.fillWidth: true
-                            columns: content.availableWidth >= 625 ? 2 : 1
-                            columnSpacing: 14
-                            rowSpacing: 14
+                            implicitHeight: chartContents.implicitHeight + 20
+                            color: win.panelColor
+                            border.color: win.lineColor
+                            radius: theme.radius
 
                             ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.alignment: Qt.AlignTop
-                                spacing: 14
-                                Rectangle {
+                                id: chartContents
+                                anchors.fill: parent
+                                anchors.margins: 10
+                                spacing: 5
+
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    implicitHeight: chartContents.implicitHeight + 28
-                                    color: win.panelColor
-                                    border.color: win.lineColor
-                                    radius: theme.radius
+                                    Heading { text: qsTr("Fan curve") }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignRight
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: theme.accent
+                                        text: win.mixedFanProfiles ? qsTr("Mixed profiles") : win.fanProfileName(win.visibleFanProfile)
+                                        font.bold: true
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: backend.fanCurve.length > 1
+                                    spacing: 7
 
                                     ColumnLayout {
-                                        id: chartContents
-                                        anchors.fill: parent
-                                        anchors.margins: 14
-                                        spacing: 8
+                                        id: dutyScale
+                                        Layout.fillHeight: true
+                                        Caption { text: "100%" }
+                                        Item { Layout.fillHeight: true }
+                                        Caption { text: "50%" }
+                                        Item { Layout.fillHeight: true }
+                                        Caption { text: "0%" }
+                                    }
 
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            Heading { text: qsTr("Fan curve") }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                horizontalAlignment: Text.AlignRight
-                                                textFormat: Text.PlainText
-                                                elide: Text.ElideRight
-                                                color: theme.accent
-                                                text: win.mixedFanProfiles ? qsTr("Mixed profiles") : win.fanProfileName(win.visibleFanProfile)
-                                                font.bold: true
+                                    Canvas {
+                                        id: curveChart
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 58
+                                        readonly property var points: backend.fanCurve
+                                        readonly property color accent: theme.accent
+                                        readonly property color gridColor: win.lineColor
+                                        readonly property bool mirrored: win.rightToLeft
+                                        onPointsChanged: requestPaint()
+                                        onAccentChanged: requestPaint()
+                                        onGridColorChanged: requestPaint()
+                                        onMirroredChanged: requestPaint()
+                                        onWidthChanged: requestPaint()
+                                        onHeightChanged: requestPaint()
+                                        onPaint: {
+                                            const ctx = getContext("2d")
+                                            ctx.reset()
+                                            if (mirrored) {
+                                                ctx.translate(width, 0)
+                                                ctx.scale(-1, 1)
                                             }
-                                        }
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            visible: backend.fanCurve.length > 1
-                                            spacing: 7
-
-                                            ColumnLayout {
-                                                id: dutyScale
-                                                Layout.fillHeight: true
-                                                Caption { text: "100%" }
-                                                Item { Layout.fillHeight: true }
-                                                Caption { text: "50%" }
-                                                Item { Layout.fillHeight: true }
-                                                Caption { text: "0%" }
+                                            const top = 4
+                                            const bottom = height - 4
+                                            const plotHeight = bottom - top
+                                            ctx.strokeStyle = gridColor
+                                            ctx.lineWidth = 1
+                                            for (let duty = 0; duty <= 100; duty += 50) {
+                                                const y = bottom - plotHeight * duty / 100
+                                                ctx.beginPath()
+                                                ctx.moveTo(0, y)
+                                                ctx.lineTo(width, y)
+                                                ctx.stroke()
                                             }
+                                            if (points.length < 2)
+                                                return
 
-                                            Canvas {
-                                                id: curveChart
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 100
-                                                readonly property var points: backend.fanCurve
-                                                readonly property color accent: theme.accent
-                                                readonly property color gridColor: win.lineColor
-                                                readonly property bool mirrored: win.rightToLeft
-                                                onPointsChanged: requestPaint()
-                                                onAccentChanged: requestPaint()
-                                                onGridColorChanged: requestPaint()
-                                                onMirroredChanged: requestPaint()
-                                                onWidthChanged: requestPaint()
-                                                onHeightChanged: requestPaint()
-                                                onPaint: {
-                                                    const ctx = getContext("2d")
-                                                    ctx.reset()
-                                                    if (mirrored) {
-                                                        ctx.translate(width, 0)
-                                                        ctx.scale(-1, 1)
-                                                    }
-                                                    const top = 4
-                                                    const bottom = height - 4
-                                                    const plotHeight = bottom - top
-                                                    ctx.strokeStyle = gridColor
-                                                    ctx.lineWidth = 1
-                                                    for (let duty = 0; duty <= 100; duty += 50) {
-                                                        const y = bottom - plotHeight * duty / 100
-                                                        ctx.beginPath()
-                                                        ctx.moveTo(0, y)
-                                                        ctx.lineTo(width, y)
-                                                        ctx.stroke()
-                                                    }
-                                                    if (points.length < 2)
-                                                        return
-
-                                                    ctx.save()
-                                                    ctx.beginPath()
-                                                    ctx.rect(0, 0, width, height)
-                                                    ctx.clip()
-                                                    const first = points[0]
-                                                    const last = points[points.length - 1]
-                                                    ctx.beginPath()
-                                                    ctx.moveTo(0, bottom - plotHeight * first.y / 100)
-                                                    for (const point of points)
-                                                        ctx.lineTo(width * point.x / 100, bottom - plotHeight * point.y / 100)
-                                                    ctx.lineTo(Math.max(width, width * last.x / 100), bottom - plotHeight * last.y / 100)
-                                                    ctx.strokeStyle = accent
-                                                    ctx.lineWidth = 2
-                                                    ctx.stroke()
-                                                    ctx.lineTo(Math.max(width, width * last.x / 100), bottom)
-                                                    ctx.lineTo(0, bottom)
-                                                    ctx.closePath()
-                                                    ctx.fillStyle = Qt.alpha(accent, 0.13)
-                                                    ctx.fill()
-                                                    ctx.restore()
-                                                }
-                                            }
-                                        }
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            visible: backend.fanCurve.length > 1
-                                            spacing: 7
-                                            Item { Layout.preferredWidth: dutyScale.width }
-                                            Caption { text: "0 °C" }
-                                            Caption {
-                                                Layout.fillWidth: true
-                                                horizontalAlignment: Text.AlignHCenter
-                                                text: backend.fanCurveSensor === 0 ? qsTr("CPU temperature") : qsTr("Temperature")
-                                            }
-                                            Caption { text: "100 °C" }
-                                        }
-
-                                        Caption {
-                                            Layout.fillWidth: true
-                                            wrapMode: Text.Wrap
-                                            visible: win.selectedFans.length > 0 && backend.fanCurve.length < 2
-                                            text: win.mixedFanProfiles ? qsTr("Select a preset or set a curve to use one profile for this group.")
-                                                : qsTr("No curve data available.")
+                                            ctx.save()
+                                            ctx.beginPath()
+                                            ctx.rect(0, 0, width, height)
+                                            ctx.clip()
+                                            const first = points[0]
+                                            const last = points[points.length - 1]
+                                            ctx.beginPath()
+                                            ctx.moveTo(0, bottom - plotHeight * first.y / 100)
+                                            for (const point of points)
+                                                ctx.lineTo(width * point.x / 100, bottom - plotHeight * point.y / 100)
+                                            ctx.lineTo(Math.max(width, width * last.x / 100), bottom - plotHeight * last.y / 100)
+                                            ctx.strokeStyle = accent
+                                            ctx.lineWidth = 2
+                                            ctx.stroke()
+                                            ctx.lineTo(Math.max(width, width * last.x / 100), bottom)
+                                            ctx.lineTo(0, bottom)
+                                            ctx.closePath()
+                                            ctx.fillStyle = Qt.alpha(accent, 0.13)
+                                            ctx.fill()
+                                            ctx.restore()
                                         }
                                     }
                                 }
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
-                                    enabled: win.selectedFans.length > 0 && !backend.busy
-                                    Repeater {
-                                        model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
-                                        delegate: Action {
-                                            id: presetButton
-                                            required property int index
-                                            required property string modelData
-                                            readonly property bool chosen: win.fanProfile === ["Quiet", "Normal", "Performance"][index]
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 130
-                                            Layout.preferredHeight: 48
-                                            text: modelData
-                                            onClicked: backend.preset(win.fanTarget, index)
-                                            background: Rectangle {
-                                                radius: theme.radius
-                                                color: presetButton.chosen ? Qt.alpha(theme.accent, 0.17)
-                                                    : presetButton.hovered ? Qt.alpha(theme.foreground, 0.08) : win.panelColor
-                                                border.color: presetButton.chosen || presetButton.visualFocus ? theme.accent : win.lineColor
-                                            }
-                                            contentItem: Label {
-                                                text: presetButton.text
-                                                textFormat: Text.PlainText
-                                                verticalAlignment: Text.AlignVCenter
-                                                horizontalAlignment: Text.AlignHCenter
-                                                color: !presetButton.enabled ? win.mutedColor : presetButton.chosen ? theme.accent : theme.foreground
-                                                font.bold: presetButton.chosen
-                                            }
-                                        }
+                                    visible: backend.fanCurve.length > 1
+                                    spacing: 7
+                                    Item { Layout.preferredWidth: dutyScale.width }
+                                    Caption { text: "0 °C" }
+                                    Caption {
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: backend.fanCurveSensor === 0 ? qsTr("CPU temperature") : qsTr("Temperature")
                                     }
+                                    Caption { text: "100 °C" }
                                 }
 
-                                RowLayout {
-                                    Layout.alignment: Qt.AlignTrailing
-                                    enabled: win.selectedFans.length > 0 && !backend.busy
-                                    Action { text: qsTr("Fixed speed"); onClicked: win.editFan(true) }
-                                    Action { text: qsTr("Custom curve"); onClicked: win.editFan(false) }
+                                Caption {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    visible: win.selectedFans.length > 0 && backend.fanCurve.length < 2
+                                    text: win.mixedFanProfiles ? qsTr("Select a preset or set a curve to use one profile for this group.")
+                                        : qsTr("No curve data available.")
                                 }
                             }
+                        }
 
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 255
-                                Layout.alignment: Qt.AlignTop
-                                implicitHeight: monitorContents.implicitHeight + 24
-                                color: win.panelColor
-                                border.color: win.lineColor
-                                radius: theme.radius
-                                visible: win.fans.length > 0
-
-                                ColumnLayout {
-                                    id: monitorContents
-                                    anchors.fill: parent
-                                    anchors.margins: 12
-                                    spacing: 7
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        Heading {
-                                            Layout.fillWidth: true
-                                            font.pixelSize: 17
-                                            wrapMode: Text.Wrap
-                                            text: qsTr("Fan speeds")
-                                        }
-                                        Caption { text: "RPM" }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 7
+                            enabled: win.selectedFans.length > 0 && !backend.busy
+                            Repeater {
+                                model: [
+                                    { label: qsTr("Quiet"), profile: "Quiet" },
+                                    { label: qsTr("Balanced"), profile: "Normal" },
+                                    { label: qsTr("Performance"), profile: "Performance" },
+                                    { label: qsTr("Fixed speed"), profile: "CoolerFixed", editor: true, fixed: true },
+                                    { label: qsTr("Custom curve"), profile: "CoolerCurve", editor: true, fixed: false }
+                                ]
+                                delegate: Action {
+                                    id: coolingAction
+                                    required property int index
+                                    required property var modelData
+                                    readonly property bool chosen: modelData.editor
+                                        ? win.fanProfile.startsWith(modelData.profile)
+                                        : win.fanProfile === modelData.profile
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 110
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredHeight: 42
+                                    leftPadding: 4
+                                    rightPadding: 4
+                                    text: modelData.label
+                                    onClicked: {
+                                        if (modelData.editor)
+                                            win.editFan(modelData.fixed)
+                                        else
+                                            backend.preset(win.fanTarget, index)
                                     }
+                                    background: Rectangle {
+                                        radius: theme.radius
+                                        color: coolingAction.chosen ? Qt.alpha(theme.accent, 0.17)
+                                            : coolingAction.hovered ? Qt.alpha(theme.foreground, 0.08) : win.panelColor
+                                        border.color: coolingAction.chosen || coolingAction.visualFocus ? theme.accent : win.lineColor
+                                    }
+                                    contentItem: Label {
+                                        text: coolingAction.text
+                                        textFormat: Text.PlainText
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.Wrap
+                                        color: !coolingAction.enabled ? win.mutedColor : coolingAction.chosen ? theme.accent : theme.foreground
+                                        font.bold: coolingAction.chosen
+                                    }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: monitorContents.implicitHeight + 24
+                            color: win.panelColor
+                            border.color: win.lineColor
+                            radius: theme.radius
+                            visible: win.fans.length > 0
+
+                            ColumnLayout {
+                                id: monitorContents
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 8
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Heading {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Fan speeds")
+                                    }
+                                    Caption { text: "RPM" }
+                                }
+
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: width >= 540 ? 2 : 1
+                                    columnSpacing: 10
+                                    rowSpacing: 8
 
                                     Repeater {
-                                        // An RPM update keeps the existing tiles and their animations alive.
+                                        // Use counts so RPM refreshes don't recreate the tiles.
                                         model: win.fanHubs.length
-                                        delegate: ColumnLayout {
+                                        delegate: Rectangle {
                                             id: hubMonitor
                                             required property int index
                                             readonly property var members: win.fanHubs[index] || []
                                             Layout.fillWidth: true
-                                            spacing: 6
+                                            Layout.preferredWidth: 280
+                                            Layout.minimumWidth: 0
+                                            Layout.alignment: Qt.AlignTop
+                                            implicitHeight: hubContents.implicitHeight + 16
+                                            radius: theme.radius
+                                            border.color: win.lineColor
+                                            color: win.color
 
-                                            Caption {
-                                                text: hubMonitor.members.length > 0 ? qsTr("Hub %1").arg(hubMonitor.members[0].hub) : ""
-                                            }
-
-                                            GridLayout {
-                                                Layout.fillWidth: true
-                                                columns: Math.max(3, Math.min(5, Math.floor((width + 6) / 54)))
-                                                columnSpacing: 6
-                                                rowSpacing: 6
-                                                Repeater {
-                                                    model: hubMonitor.members.length
-                                                    delegate: FanTile {
-                                                        required property int index
-                                                        channel: hubMonitor.members[index]
-                                                        Layout.fillWidth: true
-                                                        Layout.preferredWidth: 48
+                                            ColumnLayout {
+                                                id: hubContents
+                                                anchors.fill: parent
+                                                anchors.margins: 8
+                                                spacing: 6
+                                                Caption {
+                                                    text: hubMonitor.members.length > 0 ? qsTr("Hub %1").arg(hubMonitor.members[0].hub) : ""
+                                                }
+                                                GridLayout {
+                                                    Layout.fillWidth: true
+                                                    columns: Math.max(1, Math.min(5, hubMonitor.members.length))
+                                                    columnSpacing: 5
+                                                    rowSpacing: 8
+                                                    Repeater {
+                                                        model: hubMonitor.members.length
+                                                        delegate: FanTile {
+                                                            required property int index
+                                                            channel: hubMonitor.members[index]
+                                                            Layout.fillWidth: true
+                                                            Layout.preferredWidth: 52
+                                                        }
                                                     }
                                                 }
                                             }

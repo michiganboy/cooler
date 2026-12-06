@@ -187,7 +187,7 @@ private slots:
         const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}, {"rpm", 1234}};
         const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}, {"rpm", 0}};
         const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"rgb", "static"}};
-        const auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
+        auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
             {"HubOne", hub({{"1", first}}, {"static", "wave", "liquid-temperature"}, profiles)},
             {"HubTwo", hub({{"1", pump}, {"2", second}}, {"static", "wave", "liquid-temperature"}, profiles)}
         }}}).toJson(QJsonDocument::Compact);
@@ -361,8 +361,19 @@ private slots:
         QVERIFY(runningFan->property("running").toBool());
         QVERIFY(!stoppedFan->property("running").toBool());
         QVERIFY(!item(window->contentItem(), "fanMonitor/HubTwo/1"));
+        auto *runningRotor = item(window->contentItem(), "fanMonitor/HubOne/1/rotor");
+        auto *stoppedRotor = item(window->contentItem(), "fanMonitor/HubTwo/2/rotor");
+        QVERIFY(runningRotor && stoppedRotor);
+        const double initialAngle = runningRotor->rotation();
+        QTRY_VERIFY(runningRotor->rotation() != initialAngle);
+        QCOMPARE(stoppedRotor->rotation(), 0.0);
+
+        const double initialSpinSpeed = runningFan->property("spinSpeed").toDouble();
         const int beforeRpmRefresh = refreshes;
+        devices.replace("\"rpm\":1234", "\"rpm\":2000");
         QTRY_VERIFY(refreshes > beforeRpmRefresh);
+        QTRY_COMPARE(runningFan->property("speedText").toString(), QString("2,000 RPM"));
+        QVERIFY(runningFan->property("spinSpeed").toDouble() > initialSpinSpeed);
         QCOMPARE(item(window->contentItem(), "fanMonitor/HubOne/1"), runningFan);
     }
 
