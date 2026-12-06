@@ -196,6 +196,11 @@ QString Theme::generationPalette() const {
         + (m_light ? " (light). " : " (dark). ") + palette.join(", ");
 }
 
+QString Theme::generationWallpaper() const {
+    const QFileInfo wallpaper(m_directory + "/background");
+    return wallpaper.isFile() && wallpaper.isReadable() ? wallpaper.canonicalFilePath() : QString();
+}
+
 // Black or white, whichever reads on the accent (WCAG relative luminance).
 QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");

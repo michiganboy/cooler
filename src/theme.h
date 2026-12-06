@@ -34,6 +34,7 @@ public:
     QColor foreground() const { return color("foreground"); }
     QVariantMap colors() const;
     QString generationPalette() const;
+    Q_INVOKABLE QString generationWallpaper() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
 

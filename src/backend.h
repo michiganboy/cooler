@@ -65,7 +65,8 @@ public:
     QVariantMap lcdDesign() const { return m_lcdDesign; }
     static QStringList lcdAgentCommand(const QString &agent);
     static QVariantMap parseLcdDesign(const QByteArray &data);
-    Q_INVOKABLE void generateLcd(const QString &kind, const QString &prompt, const QString &themePalette = {});
+    Q_INVOKABLE void generateLcd(const QString &kind, const QString &prompt, const QString &themePalette = {},
+                                const QString &wallpaper = {});
     Q_INVOKABLE void cancelLcdGeneration();
     Q_INVOKABLE void applyLcdDesign(int channel);
     Q_INVOKABLE void chooseLcdImage();
@@ -98,8 +99,9 @@ private:
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
     void uploadLcdImage(const QVariantMap &target, const QString &path, bool gif, const QList<int> &sensors,
                         const std::shared_ptr<QTemporaryDir> &staging);
-    void resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt);
-    void runLcdAgent(const QString &agent, const QString &kind, const QString &prompt, const QString &accountHome = {});
+    void resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt, const QString &wallpaper);
+    void runLcdAgent(const QString &agent, const QString &kind, const QString &prompt,
+                     const QString &wallpaper, const QString &accountHome = {});
     void completeLcdGeneration(const QString &status);
     QProcess *m_lcdAgent = nullptr;
     bool m_lcdAgentCancelled = false;

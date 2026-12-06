@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QImageReader>
+#include <QPainter>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
@@ -42,7 +43,7 @@ QFileInfo generatedStill(const QDir &job, bool codex) {
     const auto outputs = job.entryInfoList({"*.png", "*.jpg", "*.jpeg", "*.webp"},
                                            QDir::Files | QDir::NoSymLinks, QDir::Time);
     for (const auto &output : outputs) {
-        if (!usableStillFormat(output, directory).isEmpty())
+        if (output.fileName() != "wallpaper-reference.jpg" && !usableStillFormat(output, directory).isEmpty())
             return output;
     }
     if (!codex)
@@ -63,6 +64,29 @@ QFileInfo generatedStill(const QDir &job, bool codex) {
             newest = candidate;
     }
     return newest;
+}
+
+bool saveWallpaperReference(const QString &source, const QString &destination) {
+    const QFileInfo wallpaper(source);
+    if (!wallpaper.isFile() || wallpaper.size() > 64 * 1024 * 1024)
+        return false;
+    QImageReader reader(wallpaper.absoluteFilePath());
+    const auto size = reader.size();
+    if (size.isEmpty() || size.width() > 16384 || size.height() > 16384)
+        return false;
+    reader.setAutoTransform(true);
+    if (size.width() > 1280 || size.height() > 1280)
+        reader.setScaledSize(size.scaled(1280, 1280, Qt::KeepAspectRatio));
+    const auto image = reader.read();
+    if (image.isNull())
+        return false;
+    // Re-encode just the pixels. The reference does not need wallpaper metadata.
+    QImage reference(image.size(), QImage::Format_RGB32);
+    reference.fill(Qt::black);
+    QPainter painter(&reference);
+    painter.drawImage(0, 0, image);
+    painter.end();
+    return reference.save(destination, "JPEG", 88);
 }
 
 QString imageGenerationFailure(const QByteArray &output) {
@@ -115,16 +139,15 @@ QVariantMap Backend::parseLcdDesign(const QByteArray &data) {
     return result;
 }
 
-void Backend::generateLcd(const QString &kind, const QString &prompt, const QString &themePalette) {
+void Backend::generateLcd(const QString &kind, const QString &prompt, const QString &themePalette,
+                          const QString &wallpaper) {
     if (m_busy || prompt.trimmed().isEmpty() || prompt.size() > 2000
         || (kind != "image" && kind != "dashboard"))
         return;
     auto request = prompt.trimmed();
     if (!themePalette.isEmpty()) {
         request += "\n\nActive Omarchy theme and measured palette: " + themePalette.left(640)
-            + "\nUse these colors as the visual direction. Make the background dominant and the accent deliberate. "
-              "Keep any subject requested above. If the request names only the theme and gives no subject, "
-              "create an abstract composition from its palette without inventing a landscape or other subject.";
+            + "\nUse these colors as the visual direction. Keep any subject requested above.";
     }
     startChange("aiGenerating");
     m_lcdAgentCancelled = false;
@@ -134,14 +157,14 @@ void Backend::generateLcd(const QString &kind, const QString &prompt, const QStr
         if (error == QProcess::FailedToStart)
             completeLcdGeneration("aiNoAgent");
     });
-    connect(process, &QProcess::finished, this, [this, process, kind, request](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, process, kind, request, wallpaper](int code, QProcess::ExitStatus exit) {
         const auto agent = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
         if (m_lcdAgentCancelled || exit != QProcess::NormalExit || code != 0 || agent.isEmpty()) {
             completeLcdGeneration("aiNoAgent");
         } else {
             process->deleteLater();
             m_lcdAgent = nullptr;
-            resolveLcdAccount(agent, kind, request);
+            resolveLcdAccount(agent, kind, request, wallpaper);
         }
     });
     QTimer::singleShot(5000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
@@ -149,9 +172,9 @@ void Backend::generateLcd(const QString &kind, const QString &prompt, const QStr
     process->start(launcher.isEmpty() ? QString("/usr/share/omarchy/bin/omarchy") : launcher, {"default", "agent"});
 }
 
-void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt) {
+void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt, const QString &wallpaper) {
     if (agent != "codex" && agent != "claude" && agent != "grok") {
-        runLcdAgent(agent, kind, prompt);
+        runLcdAgent(agent, kind, prompt, wallpaper);
         return;
     }
 
@@ -161,7 +184,7 @@ void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const
         if (error == QProcess::FailedToStart)
             completeLcdGeneration("aiNoAgent");
     });
-    connect(process, &QProcess::finished, this, [this, process, agent, kind, prompt](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, process, agent, kind, prompt, wallpaper](int code, QProcess::ExitStatus exit) {
         const auto account = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
         if (m_lcdAgentCancelled || code != 0 || exit != QProcess::NormalExit
             || (!account.isEmpty() && !QDir::isAbsolutePath(account))) {
@@ -170,7 +193,7 @@ void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const
         }
         process->deleteLater();
         m_lcdAgent = nullptr;
-        runLcdAgent(agent, kind, prompt, account);
+        runLcdAgent(agent, kind, prompt, wallpaper, account);
     });
     QTimer::singleShot(5000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
     const auto launcher = QStandardPaths::findExecutable("omarchy");
@@ -178,7 +201,8 @@ void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const
                    {"agent", "account", "home", agent});
 }
 
-void Backend::runLcdAgent(const QString &agent, const QString &kind, const QString &prompt, const QString &accountHome) {
+void Backend::runLcdAgent(const QString &agent, const QString &kind, const QString &prompt,
+                          const QString &wallpaper, const QString &accountHome) {
     auto command = lcdAgentCommand(agent);
     if (command.isEmpty()) {
         completeLcdGeneration("aiUnsupported");
@@ -215,6 +239,15 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         task = "Use an available image generation tool to create a square image and copy the generated file to /tmp/cooler-agent/lcd.png, "
                "at most 4096 by 4096 pixels and 16 MiB. Compose it for a circular display. "
                "If the image tool is unavailable, stop without creating a file. Do not substitute a drawing made with code.";
+    }
+    if (!dashboard && !wallpaper.isEmpty()
+        && saveWallpaperReference(wallpaper, scratch->filePath("wallpaper-reference.jpg"))) {
+        const QString reference("/tmp/cooler-agent/wallpaper-reference.jpg");
+        if (agent == "codex")
+            command << "--image" << reference << "--";
+        task += " Use the current Omarchy wallpaper at " + reference
+            + " as the visual reference. Carry over its style, composition, and subject where the request allows. "
+              "Adapt it for the circular screen rather than defaulting to abstract art.";
     }
     if (!dashboard && agent == "codex")
         task.prepend("$imagegen. Call Codex's built-in image_gen tool now. The user has requested generation. ");

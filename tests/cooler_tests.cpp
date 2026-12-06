@@ -200,6 +200,8 @@ private slots:
         QVERIFY(write(codex, "#!/bin/sh\n"
             "sleep 0.2\ncase \"$*\" in\n"
             "  *MissingImage*) exit 0 ;;\n"
+            "  *WallpaperSample*) case \"$*\" in *'--image /tmp/cooler-agent/wallpaper-reference.jpg'*'visual reference'*) "
+            "test -s wallpaper-reference.jpg || exit 1 ;; *) exit 1 ;; esac ;;\n"
             "  *QuotaImage*) printf '%s' 'Image generation usage limit reached' ;;\n"
             "  *'A blue GPU gauge'*) case \"$*\" in *'fixture matte'*'accent #123456'*)"
             " printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#123456\",\"end\":\"#45aaff\"}' ;;"
@@ -269,6 +271,13 @@ private slots:
         QVERIFY(!backend.lcdMediaAnimated());
         QVERIFY(!backend.lcdMedia().isEmpty());
         QVERIFY(backend.savedGifs().isEmpty());
+        QImage fixtureWallpaper(20, 10, QImage::Format_RGB32);
+        fixtureWallpaper.fill(Qt::darkRed);
+        QVERIFY(fixtureWallpaper.save(fixtures.filePath("wallpaper.png")));
+        QVERIFY(QFile::link(fixtures.filePath("wallpaper.png"), fixtures.filePath("background")));
+        QCOMPARE(theme.generationWallpaper(), fixtures.filePath("wallpaper.png"));
+        backend.generateLcd("image", "WallpaperSample", theme.generationPalette(), theme.generationWallpaper());
+        QTRY_COMPARE(backend.status(), QString("aiNoImage"));
         backend.generateLcd("image", "QuotaImage");
         QTRY_COMPARE(backend.status(), QString("aiImageLimit"));
     }
