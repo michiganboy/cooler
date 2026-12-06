@@ -195,15 +195,15 @@ private slots:
         QTemporaryDir fixtures;
         QVERIFY(fixtures.isValid());
         const auto omarchy = fixtures.filePath("omarchy");
-        const auto pi = fixtures.filePath("pi");
-        QVERIFY(write(omarchy, "#!/bin/sh\nprintf 'pi\\n'\n"));
-        QVERIFY(write(pi, "#!/bin/sh\n"
+        const auto codex = fixtures.filePath("codex");
+        QVERIFY(write(omarchy, "#!/bin/sh\nif [ \"$1\" = default ]; then printf 'codex\\n'; fi\n"));
+        QVERIFY(write(codex, "#!/bin/sh\n"
             "sleep 0.2\ncase \"$*\" in\n"
             "  *MissingImage*) exit 0 ;;\n"
-            "  *lcd.png*) printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > lcd.png ;;\n"
+            "  *lcd.png*) mkdir -p \"$HOME/.codex/generated_images/job\"; printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > \"$HOME/.codex/generated_images/job/result.png\" ;;\n"
             "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
             "esac\n"));
-        for (const auto &binary : {omarchy, pi})
+        for (const auto &binary : {omarchy, codex})
             QVERIFY(QFile::setPermissions(binary, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
 
         const auto originalPath = qgetenv("PATH");

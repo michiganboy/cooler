@@ -1,7 +1,9 @@
 #include "backend.h"
 
 #include <QColor>
+#include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -17,6 +19,44 @@ namespace {
 QJsonObject rgb(const QString &value) {
     const QColor color(value);
     return {{"red", color.red()}, {"green", color.green()}, {"blue", color.blue()}, {"hex", color.name()}};
+}
+QByteArray usableStillFormat(const QFileInfo &file, const QString &jobDirectory) {
+    if (!file.isFile() || file.isSymLink() || file.size() <= 0 || file.size() > 16 * 1024 * 1024
+        || !file.canonicalFilePath().startsWith(jobDirectory + '/'))
+        return {};
+    QImageReader reader(file.absoluteFilePath());
+    reader.setDecideFormatFromContent(true);
+    const auto format = reader.format();
+    const auto size = reader.size();
+    if ((format != "png" && format != "jpeg" && format != "webp")
+        || size.isEmpty() || size.width() > 4096 || size.height() > 4096 || !reader.canRead())
+        return {};
+    return format;
+}
+
+QFileInfo generatedStill(const QDir &job, bool codex) {
+    const auto directory = job.canonicalPath();
+    const QFileInfo requested(job.filePath("lcd.png"));
+    if (!usableStillFormat(requested, directory).isEmpty())
+        return requested;
+    if (!codex)
+        return {};
+
+    // The image tool may save its asset without copying it into the workspace.
+    // Inspect only this job's private Codex image directory.
+    const QFileInfo imageDirectory(job.filePath("home/.codex/generated_images"));
+    if (!imageDirectory.isDir() || !imageDirectory.canonicalFilePath().startsWith(directory + '/'))
+        return {};
+    QFileInfo newest;
+    QDirIterator images(imageDirectory.absoluteFilePath(), QDir::Files | QDir::NoSymLinks, QDirIterator::Subdirectories);
+    while (images.hasNext()) {
+        images.next();
+        const auto candidate = images.fileInfo();
+        if (!usableStillFormat(candidate, directory).isEmpty()
+            && (!newest.exists() || candidate.lastModified() > newest.lastModified()))
+            newest = candidate;
+    }
+    return newest;
 }
 }
 
@@ -142,7 +182,6 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         return;
     }
     const bool dashboard = kind == "dashboard";
-    const auto filename = QStringLiteral("lcd.png");
     QString task;
     if (dashboard) {
         task = "Design a live temperature gauge. Return only a JSON object with exactly these "
@@ -150,7 +189,7 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
                "The four colors must be strings in #RRGGBB format. Ensure white text is readable against the background. "
                "Do not invent readings. The app supplies them.";
     } else {
-        task = "Use an available image generation tool to create a square image and save it as lcd.png, "
+        task = "Use an available image generation tool to create a square image and copy the generated file to /tmp/cooler-agent/lcd.png, "
                "at most 4096 by 4096 pixels and 16 MiB. Compose it for a circular display. "
                "If the image tool is unavailable, stop without creating a file. Do not substitute a drawing made with code.";
     }
@@ -173,7 +212,7 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         if (error == QProcess::FailedToStart)
             completeLcdGeneration("aiMissingCli");
     });
-    connect(process, &QProcess::finished, this, [this, scratch, filename, dashboard, process, outputText](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, scratch, agent, dashboard, process, outputText](int code, QProcess::ExitStatus exit) {
         if (m_lcdAgentCancelled || code != 0 || exit != QProcess::NormalExit) {
             completeLcdGeneration("aiFailed");
             return;
@@ -191,20 +230,16 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
             m_lcdDesign = design;
             emit lcdDesignChanged();
         } else {
-            const QFileInfo output(scratch->filePath(filename));
-            if (!output.isFile() || output.isSymLink() || output.size() > 16 * 1024 * 1024) {
-                completeLcdGeneration("aiNoImage");
-                return;
-            }
-            QImageReader reader(output.absoluteFilePath());
-            reader.setDecideFormatFromContent(true);
-            if (reader.format() != "png") {
+            const QDir job(scratch->path());
+            const auto output = generatedStill(job, agent == "codex");
+            const auto format = usableStillFormat(output, job.canonicalPath());
+            if (format.isEmpty()) {
                 completeLcdGeneration("aiNoImage");
                 return;
             }
             if (!m_generatedMedia)
                 m_generatedMedia = std::make_unique<QTemporaryDir>();
-            const auto path = m_generatedMedia->filePath(QUuid::createUuid().toString(QUuid::Id128) + ".png");
+            const auto path = m_generatedMedia->filePath(QUuid::createUuid().toString(QUuid::Id128) + "." + QString::fromLatin1(format));
             const auto previous = m_lcdMedia.toLocalFile();
             if (!m_generatedMedia->isValid() || !QFile::copy(output.absoluteFilePath(), path)
                 || !stageLcdMedia(QUrl::fromLocalFile(path))) {
