@@ -23,7 +23,7 @@ ApplicationWindow {
     readonly property color lineColor: Qt.alpha(theme.foreground, 0.15)
     readonly property color mutedColor: Qt.alpha(theme.foreground, 0.70)
     property int section: 0
-    property string fanKey: ""
+    property string fanTarget: "all"
     property string lcdKey: ""
     property string lightingTarget: "all"
     property string effectId: "static"
@@ -35,7 +35,6 @@ ApplicationWindow {
     readonly property var lightingChannels: channels.filter(channel => channel.rgb)
     readonly property var lightingGroups: groupedChannels(lightingChannels, qsTr("All lighting"), qsTr("Hub %1 · All lighting"))
     readonly property var fanGroups: groupedChannels(fans, qsTr("All fans"), qsTr("Hub %1 · All fans"))
-    readonly property string fanTarget: fanKey || (fans[0] ? fans[0].key : "")
     readonly property var selectedFans: fans.filter(channel => fanTarget === "all"
         || fanTarget === "hub/" + channel.device || fanTarget === channel.key)
     readonly property bool mixedFanProfiles: selectedFans.length > 1
@@ -659,7 +658,7 @@ ApplicationWindow {
                                     currentIndex: model.findIndex(item => item.key === win.fanTarget)
                                     displayText: win.selectedFans.length > 0 ? currentText : qsTr("No channels available")
                                     enabled: win.fans.length > 0 && !backend.busy
-                                    onActivated: index => win.fanKey = model[index].key
+                                    onActivated: index => win.fanTarget = model[index].key
                                 }
                             }
                             Rectangle {

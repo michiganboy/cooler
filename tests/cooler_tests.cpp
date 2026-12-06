@@ -348,6 +348,10 @@ private slots:
         QTRY_VERIFY(refreshes > beforeMenu);
 
         QTest::keyClick(window, Qt::Key_F);
+        QCOMPARE(window->property("fanTarget").toString(), QString("all"));
+        QVERIFY(window->property("mixedFanProfiles").toBool());
+
+        QVERIFY(window->setProperty("fanTarget", "HubOne/1"));
         QTRY_COMPARE(backend.fanCurve().size(), 2);
         QCOMPARE(backend.fanCurveSensor(), 0);
         QCOMPARE(backend.fanCurve().first().toMap().value("y").toDouble(), 35.0);
