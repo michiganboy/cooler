@@ -78,7 +78,6 @@
   "Wave": "موجة",
   "Hub %1 · All lighting": "الموزّع %1 · كل الإضاءة",
   "Channel %1 · %2": "القناة %1 · %2",
-  "Use theme accent": "استخدم لون السمة المميز",
   "White": "أبيض",
   "Amber": "عنبري",
   "Teal": "بترولي",
@@ -100,5 +99,6 @@
   "Run the selected fans at a constant duty percentage.": "شغّل المراوح المحددة بنسبة تشغيل ثابتة.",
   "Fan speeds": "سرعات المراوح",
   "Hub %1": "الموزّع %1",
-  "Channel %1": "القناة %1"
+  "Channel %1": "القناة %1",
+  "Theme accent": "لون السمة المميز"
 }

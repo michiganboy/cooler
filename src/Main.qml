@@ -28,6 +28,9 @@ ApplicationWindow {
     property string lightingTarget: "all"
     property string effectId: "static"
     property color draftColor: "#ffffff"
+    readonly property bool themeAccentEffect: effectId === "theme-accent"
+    readonly property string hardwareEffect: themeAccentEffect ? "static" : effectId
+    readonly property color previewColor: themeAccentEffect ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 1) : draftColor
     readonly property var channels: backend.channels
     readonly property var fans: channels.filter(channel => channel.fan)
     readonly property var fanHubs: channelsByHub(fans)
@@ -46,7 +49,9 @@ ApplicationWindow {
     readonly property int lcdIndex: channels.findIndex(channel => channel.key === lcd.key)
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
     readonly property var effectOptions: [
-        { id: "static", name: qsTr("Solid color") }, { id: "off", name: qsTr("Off") },
+        { id: "static", name: qsTr("Solid color") },
+        { id: "theme-accent", hardwareId: "static", name: qsTr("Theme accent") },
+        { id: "off", name: qsTr("Off") },
         { id: "rainbow", name: qsTr("Rainbow") }, { id: "pastelrainbow", name: qsTr("Pastel rainbow") },
         { id: "wave", name: qsTr("Wave") }, { id: "colorpulse", name: qsTr("Color pulse") },
         { id: "colorshift", name: qsTr("Color shift") }, { id: "colorwarp", name: qsTr("Color warp") },
@@ -62,7 +67,7 @@ ApplicationWindow {
         { id: "cpu-temperature", name: qsTr("CPU temperature") },
         { id: "gpu-temperature", name: qsTr("GPU temperature") },
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
-    ].filter(effect => supportedEffects.includes(effect.id))
+    ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
     readonly property bool typing: hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces the picker models. Keep them stable while a menu is open.
     readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
@@ -134,7 +139,7 @@ ApplicationWindow {
 
     function applyLighting() {
         if (applyButton.enabled)
-            backend.lighting(lightingTarget, effectId, draftColor.toString())
+            backend.lighting(lightingTarget, hardwareEffect, previewColor.toString())
     }
     function fanProfileName(profile) {
         switch (profile) {
@@ -487,7 +492,7 @@ ApplicationWindow {
                             radius: theme.radius
                             color: win.panelColor
                             border.color: win.lineColor
-                            visible: win.effectId === "static"
+                            visible: win.hardwareEffect === "static"
 
                             ColumnLayout {
                                 id: colorControls
@@ -499,13 +504,13 @@ ApplicationWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 86
                                     radius: theme.radius
-                                    color: win.draftColor
+                                    color: win.previewColor
                                     border.color: win.lineColor
 
                                     Label {
                                         anchors.centerIn: parent
-                                        text: win.draftColor.toString().toUpperCase()
-                                        color: (0.2126 * win.draftColor.r + 0.7152 * win.draftColor.g + 0.0722 * win.draftColor.b) > 0.55 ? "#171717" : "#ffffff"
+                                        text: win.previewColor.toString().toUpperCase()
+                                        color: (0.2126 * win.previewColor.r + 0.7152 * win.previewColor.g + 0.0722 * win.previewColor.b) > 0.55 ? "#171717" : "#ffffff"
                                         font.family: "monospace"
                                         font.pixelSize: 21
                                         font.bold: true
@@ -515,6 +520,7 @@ ApplicationWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 10
+                                    visible: !win.themeAccentEffect
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         Layout.preferredWidth: 125
@@ -553,6 +559,7 @@ ApplicationWindow {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 8
+                                    visible: !win.themeAccentEffect
                                     Repeater {
                                         model: [
                                             { name: qsTr("White"), hex: "#ffffff" },
@@ -605,36 +612,26 @@ ApplicationWindow {
                             }
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Action {
-                                objectName: "themeAccentButton"
-                                text: qsTr("Use theme accent")
-                                visible: win.effectId === "static"
-                                flat: true
-                                onClicked: win.setColor(Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 1).toString(), "")
+                        Action {
+                            id: applyButton
+                            Layout.alignment: Qt.AlignTrailing
+                            text: qsTr("Apply lighting")
+                            enabled: !backend.busy && win.supportedEffects.includes(win.hardwareEffect)
+                                && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
+                                    && greenField.acceptableInput && blueField.acceptableInput))
+                            onClicked: win.applyLighting()
+                            background: Rectangle {
+                                radius: theme.radius
+                                color: applyButton.enabled ? theme.accent : win.panelColor
+                                opacity: applyButton.down ? 0.82 : 1
+                                border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
                             }
-                            Item { Layout.fillWidth: true }
-                            Action {
-                                id: applyButton
-                                text: qsTr("Apply lighting")
-                                enabled: !backend.busy && win.supportedEffects.includes(win.effectId)
-                                    && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
-                                        && greenField.acceptableInput && blueField.acceptableInput))
-                                onClicked: win.applyLighting()
-                                background: Rectangle {
-                                    radius: theme.radius
-                                    color: applyButton.enabled ? theme.accent : win.panelColor
-                                    opacity: applyButton.down ? 0.82 : 1
-                                    border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
-                                }
-                                contentItem: Label {
-                                    text: applyButton.text
-                                    color: applyButton.enabled ? theme.accentForeground : win.mutedColor
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.bold: true
-                                }
+                            contentItem: Label {
+                                text: applyButton.text
+                                color: applyButton.enabled ? theme.accentForeground : win.mutedColor
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.bold: true
                             }
                         }
                     }

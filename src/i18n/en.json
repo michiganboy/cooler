@@ -81,7 +81,6 @@
   "Wave": "Wave",
   "Hub %1 · All lighting": "Hub %1 · All lighting",
   "Channel %1 · %2": "Channel %1 · %2",
-  "Use theme accent": "Use theme accent",
   "White": "White",
   "Amber": "Amber",
   "Teal": "Teal",
@@ -103,5 +102,6 @@
   "Run the selected fans at a constant duty percentage.": "Run the selected fans at a constant duty percentage.",
   "Fan speeds": "Fan speeds",
   "Hub %1": "Hub %1",
-  "Channel %1": "Channel %1"
+  "Channel %1": "Channel %1",
+  "Theme accent": "Theme accent"
 }

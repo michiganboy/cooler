@@ -347,6 +347,23 @@ private slots:
         QTRY_VERIFY(!popup->property("visible").toBool());
         QTRY_VERIFY(refreshes > beforeMenu);
 
+        QString effect;
+        QVERIFY(QMetaObject::invokeMethod(picker, "textAt", Q_RETURN_ARG(QString, effect), Q_ARG(int, 1)));
+        QCOMPARE(effect, QString("Theme accent"));
+        QVERIFY(QMetaObject::invokeMethod(picker, "activated", Q_ARG(int, 1)));
+        QCOMPARE(window->property("effectId").toString(), QString("theme-accent"));
+        const auto accent = theme.accent();
+        QCOMPARE(window->property("previewColor").value<QColor>(), accent);
+        QTRY_VERIFY(!backend.busy());
+        writes.clear();
+        QVERIFY(QMetaObject::invokeMethod(window, "applyLighting"));
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(writes.size(), 4);
+        const QJsonObject accentRgb{{"red", accent.red()}, {"green", accent.green()}, {"blue", accent.blue()}};
+        QCOMPARE(writes.at(0).first, "/api/color/setOverride");
+        QCOMPARE(writes.at(0).second.value("startColor").toObject(), accentRgb);
+        QCOMPARE(writes.at(3).second.value("profile").toString(), QString("static"));
+
         QTest::keyClick(window, Qt::Key_F);
         QCOMPARE(window->property("fanTarget").toString(), QString("all"));
         QVERIFY(window->property("mixedFanProfiles").toBool());
@@ -651,16 +668,6 @@ private slots:
         QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
         QTest::keyClick(window, Qt::Key_3);
         QCOMPARE(hex->property("text").toString(), QString("#037f34"));
-
-        auto *themeAccent = item(window->contentItem(), "themeAccentButton");
-        QVERIFY(themeAccent);
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                          themeAccent->mapToScene(themeAccent->boundingRect().center()).toPoint());
-        const auto accent = theme.accent();
-        QCOMPARE(hex->property("text").toString(), accent.name());
-        QCOMPARE(red->property("text").toString(), QString::number(accent.red()));
-        QCOMPARE(green->property("text").toString(), QString::number(accent.green()));
-        QCOMPARE(blue->property("text").toString(), QString::number(accent.blue()));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

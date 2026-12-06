@@ -78,7 +78,6 @@
   "Wave": "Bølge",
   "Hub %1 · All lighting": "Hub %1 · Al belysning",
   "Channel %1 · %2": "Kanal %1 · %2",
-  "Use theme accent": "Brug temaets accentfarve",
   "White": "Hvid",
   "Amber": "Rav",
   "Teal": "Blågrøn",
@@ -100,5 +99,6 @@
   "Run the selected fans at a constant duty percentage.": "Kør de valgte ventilatorer med en fast effektprocent.",
   "Fan speeds": "Ventilatorhastigheder",
   "Hub %1": "Hub %1",
-  "Channel %1": "Kanal %1"
+  "Channel %1": "Kanal %1",
+  "Theme accent": "Temaets accentfarve"
 }
