@@ -105,7 +105,6 @@
   "%1 · Open LCD": "%1 · Open LCD",
   "Add GIPHY GIF": "Add GIPHY GIF",
   "Apply to LCD": "Apply to LCD",
-  "Browse GIPHY": "Browse GIPHY",
   "CPU and GPU temperature": "CPU and GPU temperature",
   "Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.": "Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.",
   "Choose an image or GIF": "Choose an image or GIF",
@@ -125,5 +124,19 @@
   "Pump speed": "Pump speed",
   "Reset framing": "Reset framing",
   "The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.": "The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "%1 · Open GIPHY on LCD": "%1 · Open GIPHY on LCD",
+  "Search GIPHY": "Search GIPHY",
+  "Search": "Search",
+  "API key": "API key",
+  "Enter a GIPHY API key to enable search.": "Enter a GIPHY API key to enable search.",
+  "GIPHY API key": "GIPHY API key",
+  "Get a key": "Get a key",
+  "Save key": "Save key",
+  "Searching GIPHY…": "Searching GIPHY…",
+  "No GIFs found.": "No GIFs found.",
+  "GIPHY rejected the API key.": "GIPHY rejected the API key.",
+  "GIPHY search limit reached. Try again later.": "GIPHY search limit reached. Try again later.",
+  "GIPHY search failed. Try again.": "GIPHY search failed. Try again.",
+  "Could not save the GIPHY API key.": "Could not save the GIPHY API key."
 }

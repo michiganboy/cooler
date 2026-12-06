@@ -102,7 +102,6 @@
   "%1 · Open LCD": "%1 · افتح شاشة LCD",
   "Add GIPHY GIF": "أضف صورة GIF من GIPHY",
   "Apply to LCD": "طبّق على شاشة LCD",
-  "Browse GIPHY": "تصفح GIPHY",
   "CPU and GPU temperature": "حرارة المعالج ومعالج الرسومات",
   "Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.": "اختر ملف GIF أو JPEG أو PNG أو WebP أو BMP بحجم لا يتجاوز 16 ميغابايت وأبعاد لا تتجاوز 4096 × 4096 بكسل.",
   "Choose an image or GIF": "اختر صورة أو ملف GIF",
@@ -122,5 +121,19 @@
   "Pump speed": "سرعة المضخة",
   "Reset framing": "أعد ضبط الإطار",
   "The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.": "تتجاوز صورة GIF المؤطرة حد رفع شاشة LCD البالغ 5 ميغابايت. جرّب صورة GIF أقصر.",
-  "Zoom": "التكبير"
+  "Zoom": "التكبير",
+  "%1 · Open GIPHY on LCD": "%1 · افتح GIPHY على شاشة LCD",
+  "Search GIPHY": "ابحث في GIPHY",
+  "Search": "بحث",
+  "API key": "مفتاح API",
+  "Enter a GIPHY API key to enable search.": "أدخل مفتاح API من GIPHY لتفعيل البحث.",
+  "GIPHY API key": "مفتاح API من GIPHY",
+  "Get a key": "احصل على مفتاح",
+  "Save key": "احفظ المفتاح",
+  "Searching GIPHY…": "جارٍ البحث في GIPHY…",
+  "No GIFs found.": "لم يُعثر على صور GIF.",
+  "GIPHY rejected the API key.": "رفضت GIPHY مفتاح API.",
+  "GIPHY search limit reached. Try again later.": "بلغت حد البحث في GIPHY. حاول مجددًا لاحقًا.",
+  "GIPHY search failed. Try again.": "فشل البحث في GIPHY. حاول مجددًا.",
+  "Could not save the GIPHY API key.": "تعذر حفظ مفتاح API من GIPHY."
 }

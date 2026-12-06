@@ -18,6 +18,8 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QProcess>
+#include <QSaveFile>
+#include <QUrlQuery>
 #include <algorithm>
 #include <utility>
 
@@ -60,10 +62,19 @@ void bound(QNetworkReply *reply) {
 }
 }
 
+namespace {
+QString giphyKeyPath() {
+    return QDir::home().filePath(".local/share/cooler/giphy.key");
+}
+}
+
 Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {}
 
 Backend::Backend(const QUrl &engineUrl, QObject *parent)
     : QObject(parent), m_engineUrl(engineUrl), m_status("checking") {
+    QFile key(giphyKeyPath());
+    if (key.open(QIODevice::ReadOnly))
+        m_giphyKey = QString::fromUtf8(key.read(256)).trimmed();
     m_network.setProxy(QNetworkProxy::NoProxy);
     connect(&m_picker, &PortalFilePicker::openSelected, this, [this](const QUrl &url) {
         m_status = stageLcdMedia(url) ? QString() : QStringLiteral("image");
@@ -500,8 +511,84 @@ QUrl Backend::giphyMediaUrl(const QString &link) {
     return QUrl("https://media.giphy.com/media/" + id + "/giphy.gif");
 }
 
-void Backend::browseGiphy() {
-    QDesktopServices::openUrl(QUrl("https://giphy.com/gifs"));
+void Backend::giphyDeveloper() {
+    QDesktopServices::openUrl(QUrl("https://developers.giphy.com/dashboard/"));
+}
+
+void Backend::setGiphyKey(const QString &key) {
+    if (m_giphyStatus == "searching")
+        return;
+    const auto value = key.trimmed();
+    if (value.isEmpty() || value.size() > 256)
+        return;
+
+    const auto path = giphyKeyPath();
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+    const auto bytes = value.toUtf8();
+    if (!file.open(QIODevice::WriteOnly) || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+        || file.write(bytes) != bytes.size() || !file.commit()) {
+        m_giphyStatus = "saveFailed";
+    } else {
+        m_giphyKey = value;
+        m_giphyStatus.clear();
+    }
+    emit giphyChanged();
+}
+
+QVariantList Backend::giphySearchResults(const QJsonArray &entries) {
+    QVariantList results;
+    for (const auto &entry : entries) {
+        const auto gif = entry.toObject();
+        const auto link = giphyMediaUrl(gif.value("url").toString());
+        const QUrl thumbnail(gif.value("images").toObject().value("fixed_width_small_still")
+                                 .toObject().value("url").toString());
+        static const QRegularExpression host("^media[0-9]*\\.giphy\\.com$");
+        if (!link.isEmpty() && thumbnail.scheme() == "https" && thumbnail.userInfo().isEmpty()
+            && thumbnail.port(443) == 443 && host.match(thumbnail.host()).hasMatch()) {
+            results.append(QVariantMap{{"title", gif.value("title").toString()},
+                                            {"thumbnail", thumbnail}, {"link", link.toString()}});
+        }
+    }
+    return results;
+}
+
+void Backend::searchGiphy(const QString &query) {
+    if (!giphyReady() || m_giphyStatus == "searching" || query.trimmed().isEmpty() || query.size() > 50)
+        return;
+
+    m_giphyResults.clear();
+    m_giphyStatus = "searching";
+    emit giphyChanged();
+
+    QUrl url("https://api.giphy.com/v1/gifs/search");
+    url.setQuery(QUrlQuery{{"api_key", m_giphyKey}, {"q", QString::fromLatin1(QUrl::toPercentEncoding(query))},
+                           {"limit", "24"}, {"rating", "pg-13"}});
+    QNetworkRequest search(url);
+    search.setTransferTimeout(12000);
+    search.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+    auto *reply = m_network.get(search);
+    QTimer::singleShot(15000, reply, [reply] { if (reply->isRunning()) reply->abort(); });
+    connect(reply, &QNetworkReply::readyRead, this, [reply] {
+        if (reply->bytesAvailable() > 2 * 1024 * 1024)
+            reply->abort();
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const auto data = QJsonDocument::fromJson(reply->read(2 * 1024 * 1024)).object().value("data");
+        if (code == 401 || code == 403) {
+            m_giphyStatus = "keyRejected";
+        } else if (code == 429) {
+            m_giphyStatus = "rateLimited";
+        } else if (code != 200 || reply->error() != QNetworkReply::NoError || !data.isArray()) {
+            m_giphyStatus = "searchFailed";
+        } else {
+            m_giphyResults = giphySearchResults(data.toArray());
+            m_giphyStatus = m_giphyResults.isEmpty() ? "empty" : "";
+        }
+        reply->deleteLater();
+        emit giphyChanged();
+    });
 }
 
 void Backend::downloadGiphy(const QString &link) {

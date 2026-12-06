@@ -102,7 +102,6 @@
   "%1 · Open LCD": "%1 · Åbn LCD",
   "Add GIPHY GIF": "Tilføj GIF fra GIPHY",
   "Apply to LCD": "Anvend på LCD",
-  "Browse GIPHY": "Gennemse GIPHY",
   "CPU and GPU temperature": "CPU- og GPU-temperatur",
   "Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.": "Vælg en GIF-, JPEG-, PNG-, WebP- eller BMP-fil på højst 16 MB og 4096 × 4096 pixel.",
   "Choose an image or GIF": "Vælg et billede eller en GIF",
@@ -122,5 +121,19 @@
   "Pump speed": "Pumpehastighed",
   "Reset framing": "Nulstil beskæring",
   "The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.": "Den beskårne GIF overskrider LCD-skærmens grænse på 5 MB. Prøv en kortere GIF.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "%1 · Open GIPHY on LCD": "%1 · Åbn GIPHY på LCD",
+  "Search GIPHY": "Søg på GIPHY",
+  "Search": "Søg",
+  "API key": "API-nøgle",
+  "Enter a GIPHY API key to enable search.": "Indtast en GIPHY API-nøgle for at søge.",
+  "GIPHY API key": "GIPHY API-nøgle",
+  "Get a key": "Hent en nøgle",
+  "Save key": "Gem nøgle",
+  "Searching GIPHY…": "Søger på GIPHY…",
+  "No GIFs found.": "Ingen GIF'er fundet.",
+  "GIPHY rejected the API key.": "GIPHY afviste API-nøglen.",
+  "GIPHY search limit reached. Try again later.": "Søgegrænsen for GIPHY er nået. Prøv igen senere.",
+  "GIPHY search failed. Try again.": "GIPHY-søgningen mislykkedes. Prøv igen.",
+  "Could not save the GIPHY API key.": "Kunne ikke gemme GIPHY API-nøglen."
 }

@@ -185,6 +185,21 @@ private slots:
         QVERIFY(Backend::giphyMediaUrl("https://giphy.com:444/gifs/cZ7rmKfFYOvYI").isEmpty());
     }
 
+    void readsGiphySearchThumbnails() {
+        const auto gif = [](const QString &title, const QString &url, const QString &thumbnail) {
+            return QJsonObject{{"title", title}, {"url", url},
+                               {"images", QJsonObject{{"fixed_width_small_still", QJsonObject{{"url", thumbnail}}}}}};
+        };
+        const QJsonArray entries{
+            gif("A cat", "https://giphy.com/gifs/cat-ABC123", "https://media2.giphy.com/media/ABC123/100w_s.gif"),
+            gif("Unexpected thumbnail", "https://giphy.com/gifs/dog-DEF456", "https://example.com/dog.gif")
+        };
+        const auto results = Backend::giphySearchResults(entries);
+        QCOMPARE(results.size(), 1);
+        QCOMPARE(results.first().toMap().value("title").toString(), QString("A cat"));
+        QCOMPARE(results.first().toMap().value("link").toString(), QString("https://media.giphy.com/media/ABC123/giphy.gif"));
+    }
+
     void targetsLightingAndCoolingAcrossHubs() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));

@@ -2,6 +2,8 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="LcdPreview.qml">LcdPreview.qml</file>
+    <file>giphy-dark.png</file>
+    <file>giphy-light.png</file>
         <file alias="LightingPreview.js">LightingPreview.js</file>
         <file alias="cooler.svg">../share/cooler.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>

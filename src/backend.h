@@ -14,6 +14,9 @@
 
 class Backend : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList giphyResults MEMBER m_giphyResults NOTIFY giphyChanged)
+    Q_PROPERTY(QString giphyStatus MEMBER m_giphyStatus NOTIFY giphyChanged)
+    Q_PROPERTY(bool giphyReady READ giphyReady NOTIFY giphyChanged)
     Q_PROPERTY(double cpu READ cpu NOTIFY changed)
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
@@ -38,6 +41,7 @@ public:
     bool lcdMediaAnimated() const { return m_lcdMediaAnimated; }
     bool stageLcdMedia(const QUrl &url, bool gifOnly = false);
     static QRect fitLcdMedia(const QSize &size, double zoom, double x, double y);
+    static QVariantList giphySearchResults(const QJsonArray &entries);
     static QUrl giphyMediaUrl(const QString &link);
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
@@ -49,7 +53,10 @@ public:
     Q_INVOKABLE void fanSettings(const QString &target, bool fixed, int low, int medium, int high);
     Q_INVOKABLE void chooseLcdImage();
     Q_INVOKABLE void downloadGiphy(const QString &link);
-    Q_INVOKABLE void browseGiphy();
+    bool giphyReady() const { return !m_giphyKey.isEmpty(); }
+    Q_INVOKABLE void setGiphyKey(const QString &key);
+    Q_INVOKABLE void searchGiphy(const QString &query);
+    Q_INVOKABLE void giphyDeveloper();
     Q_INVOKABLE QRect lcdFrame(double zoom, double x, double y) const;
     Q_INVOKABLE void applyLcdImage(int channel, double zoom, double x, double y);
 
@@ -57,6 +64,7 @@ signals:
     void changed();
     void fanCurveChanged();
     void lcdMediaChanged();
+    void giphyChanged();
 
 private:
     void apply(int channel, const QString &path, QJsonObject values);
@@ -70,6 +78,9 @@ private:
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
     void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
                         const std::shared_ptr<QTemporaryDir> &staging);
+    QString m_giphyKey;
+    QString m_giphyStatus;
+    QVariantList m_giphyResults;
     PortalFilePicker m_picker;
     std::unique_ptr<QTemporaryDir> m_downloads;
     QUrl m_lcdMedia;

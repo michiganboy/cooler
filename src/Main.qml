@@ -221,6 +221,7 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.close() }
     Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
+    Shortcut { sequence: "G"; enabled: win.section === 2 && !win.typing && !help.opened && win.lcdIndex >= 0 && !backend.busy; onActivated: giphyDialog.open() }
     Shortcut { sequence: "D"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 2 }
     Shortcut { sequence: "F"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 1 }
     Shortcut {
@@ -1205,32 +1206,156 @@ ApplicationWindow {
         modal: true
         focus: true
         padding: 22
-        onOpened: giphyLink.forceActiveFocus()
+        width: Math.min(644, win.width - 40)
+        property bool editingKey: false
+        onOpened: {
+            editingKey = !backend.giphyReady
+            if (editingKey)
+                giphyKey.forceActiveFocus()
+            else
+                giphyQuery.forceActiveFocus()
+        }
         background: Rectangle {
             color: theme.background
             border.color: theme.accent
             radius: theme.radius
         }
         contentItem: ColumnLayout {
-            implicitWidth: 430
-            spacing: 10
+            implicitWidth: 600
+            spacing: 8
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             Heading { text: qsTr("Add GIPHY GIF") }
-            TextField {
-                id: giphyLink
+
+            RowLayout {
                 Layout.fillWidth: true
-                selectByMouse: true
-                placeholderText: qsTr("GIPHY link")
-                inputMethodHints: Qt.ImhUrlCharactersOnly
-                maximumLength: 4096
-                onAccepted: if (importGif.enabled) importGif.clicked()
+                visible: !giphyDialog.editingKey
+                TextField {
+                    id: giphyQuery
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Search GIPHY")
+                    maximumLength: 50
+                    onAccepted: if (searchGifs.enabled) searchGifs.clicked()
+                }
+                Action {
+                    id: searchGifs
+                    text: qsTr("Search")
+                    enabled: giphyQuery.text.trim().length > 0 && backend.giphyStatus !== "searching"
+                    onClicked: backend.searchGiphy(giphyQuery.text)
+                }
+                Action {
+                    text: qsTr("API key")
+                    enabled: backend.giphyStatus !== "searching"
+                    onClicked: {
+                        giphyDialog.editingKey = true
+                        giphyKey.forceActiveFocus()
+                    }
+                }
+            }
+
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: giphyDialog.editingKey
+                text: qsTr("Enter a GIPHY API key to enable search.")
             }
             RowLayout {
                 Layout.fillWidth: true
-                Action { text: qsTr("Browse GIPHY"); onClicked: backend.browseGiphy() }
+                visible: giphyDialog.editingKey
+                TextField {
+                    id: giphyKey
+                    Layout.fillWidth: true
+                    echoMode: TextInput.Password
+                    placeholderText: qsTr("GIPHY API key")
+                    maximumLength: 256
+                    onAccepted: if (saveKey.enabled) saveKey.clicked()
+                }
+                Action {
+                    text: qsTr("Get a key")
+                    onClicked: backend.giphyDeveloper()
+                }
+                Action {
+                    id: saveKey
+                    text: qsTr("Save key")
+                    enabled: giphyKey.text.trim().length > 0
+                    onClicked: {
+                        backend.setGiphyKey(giphyKey.text)
+                        if (backend.giphyStatus !== "saveFailed") {
+                            giphyKey.clear()
+                            giphyDialog.editingKey = false
+                            giphyQuery.forceActiveFocus()
+                        }
+                    }
+                }
+            }
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: text.length > 0
+                text: {
+                    switch (backend.giphyStatus) {
+                    case "searching": return qsTr("Searching GIPHY…")
+                    case "empty": return qsTr("No GIFs found.")
+                    case "keyRejected": return qsTr("GIPHY rejected the API key.")
+                    case "rateLimited": return qsTr("GIPHY search limit reached. Try again later.")
+                    case "searchFailed": return qsTr("GIPHY search failed. Try again.")
+                    case "saveFailed": return qsTr("Could not save the GIPHY API key.")
+                    default: return ""
+                    }
+                }
+            }
+            GridView {
+                id: gifResults
+                Layout.fillWidth: true
+                Layout.preferredHeight: visible ? 224 : 0
+                visible: !giphyDialog.editingKey && count > 0
+                clip: true
+                keyNavigationEnabled: true
+                cellWidth: width / 4
+                cellHeight: 110
+                model: backend.giphyResults
+                ScrollBar.vertical: ScrollBar {}
+                delegate: Button {
+                    required property var modelData
+                    width: gifResults.cellWidth - 8
+                    height: gifResults.cellHeight - 8
+                    enabled: !backend.busy
+                    Accessible.name: modelData.title || qsTr("Load GIF")
+                    contentItem: Image {
+                        source: modelData.thumbnail
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        cache: false
+                    }
+                    onClicked: {
+                        backend.downloadGiphy(modelData.link)
+                        giphyDialog.close()
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Image {
+                    Layout.preferredWidth: 150
+                    Layout.preferredHeight: 34
+                    source: theme.light ? "giphy-light.png" : "giphy-dark.png"
+                    fillMode: Image.PreserveAspectFit
+                    Accessible.name: "Powered by GIPHY"
+                }
                 Item { Layout.fillWidth: true }
                 Action { text: qsTr("Cancel"); onClicked: giphyDialog.close() }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                TextField {
+                    id: giphyLink
+                    Layout.fillWidth: true
+                    selectByMouse: true
+                    placeholderText: qsTr("GIPHY link")
+                    inputMethodHints: Qt.ImhUrlCharactersOnly
+                    maximumLength: 4096
+                    onAccepted: if (importGif.enabled) importGif.clicked()
+                }
                 Action {
                     id: importGif
                     text: qsTr("Load GIF")
@@ -1313,6 +1438,7 @@ ApplicationWindow {
             Label { text: qsTr("%1 · Open lighting").arg("L") }
             Label { text: qsTr("%1 · Open cooling").arg("F") }
             Label { text: qsTr("%1 · Open LCD").arg("D") }
+            Label { text: qsTr("%1 · Open GIPHY on LCD").arg("G") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }
             Label { text: qsTr("%1 · Close window").arg("Q") }
