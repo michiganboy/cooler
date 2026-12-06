@@ -281,8 +281,8 @@ ApplicationWindow {
             Layout.preferredHeight: 72
             Layout.alignment: Qt.AlignHCenter
             radius: width / 2
-            color: Qt.alpha(theme.foreground, tile.rpm > 0 ? 0.07 : 0.025)
-            border.color: tile.rpm > 0 ? Qt.alpha(theme.foreground, 0.24) : win.lineColor
+            color: Qt.alpha(theme.accent, tile.rpm > 0 ? 0.08 : 0.025)
+            border.color: tile.rpm > 0 ? Qt.alpha(theme.accent, 0.40) : win.lineColor
 
             Canvas {
                 id: rotor
@@ -290,7 +290,7 @@ ApplicationWindow {
                 anchors.centerIn: parent
                 width: 60
                 height: 60
-                readonly property color blades: tile.rpm > 0 ? theme.foreground : win.mutedColor
+                readonly property color blades: tile.rpm > 0 ? theme.accent : win.mutedColor
                 onBladesChanged: requestPaint()
                 onPaint: {
                     const ctx = getContext("2d")
