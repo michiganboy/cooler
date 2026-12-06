@@ -458,6 +458,9 @@ ApplicationWindow {
                             spacing: 14
                             ColumnLayout {
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.minimumWidth: 0
+                                spacing: 4
                                 Caption { text: qsTr("Apply to") }
                                 Picker {
                                     id: lightingTargetPicker
@@ -472,6 +475,9 @@ ApplicationWindow {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.minimumWidth: 0
+                                spacing: 4
                                 Caption { text: qsTr("Effect") }
                                 Picker {
                                     id: effectPicker
@@ -482,6 +488,35 @@ ApplicationWindow {
                                     displayText: count > 0 ? currentText : qsTr("No effects available")
                                     enabled: count > 0 && !backend.busy
                                     onActivated: index => win.effectId = model[index].id
+                                }
+                            }
+                            Action {
+                                id: applyButton
+                                Layout.alignment: Qt.AlignBottom
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: Math.max(136, implicitWidth)
+                                Layout.preferredHeight: effectPicker.implicitHeight
+                                topInset: 0
+                                bottomInset: 0
+                                leftInset: 0
+                                rightInset: 0
+                                text: qsTr("Apply lighting")
+                                enabled: !backend.busy && win.supportedEffects.includes(win.hardwareEffect)
+                                    && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
+                                        && greenField.acceptableInput && blueField.acceptableInput))
+                                onClicked: win.applyLighting()
+                                background: Rectangle {
+                                    radius: theme.radius
+                                    color: applyButton.enabled ? theme.accent : win.panelColor
+                                    opacity: applyButton.down ? 0.82 : 1
+                                    border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
+                                }
+                                contentItem: Label {
+                                    text: applyButton.text
+                                    color: applyButton.enabled ? theme.accentForeground : win.mutedColor
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    font.bold: true
                                 }
                             }
                         }
@@ -609,29 +644,6 @@ ApplicationWindow {
                                         }
                                     }
                                 }
-                            }
-                        }
-
-                        Action {
-                            id: applyButton
-                            Layout.alignment: Qt.AlignTrailing
-                            text: qsTr("Apply lighting")
-                            enabled: !backend.busy && win.supportedEffects.includes(win.hardwareEffect)
-                                && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
-                                    && greenField.acceptableInput && blueField.acceptableInput))
-                            onClicked: win.applyLighting()
-                            background: Rectangle {
-                                radius: theme.radius
-                                color: applyButton.enabled ? theme.accent : win.panelColor
-                                opacity: applyButton.down ? 0.82 : 1
-                                border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
-                            }
-                            contentItem: Label {
-                                text: applyButton.text
-                                color: applyButton.enabled ? theme.accentForeground : win.mutedColor
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                font.bold: true
                             }
                         }
                     }
