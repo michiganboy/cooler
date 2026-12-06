@@ -77,11 +77,20 @@ fi
 if [[ -n ${updated:-} ]]; then
     mv -f -- "$updated" "$config"
 fi
+icon_sets="$HOME/.config/omarchy/icons"
+rm -f -- "$icon_sets/papercraft/cooler.svg.tpl" "$icon_sets/arcade/cooler.svg.tpl" \
+    "$icon_sets/original/cooler.svg"
+if command -v omarchy-theme-set-icons >/dev/null; then
+    omarchy-theme-set-icons >/dev/null 2>&1 || true
+fi
+rm -f -- "$HOME/.local/state/omarchy/current/icons/cooler.svg"
+rmdir -- "$icon_sets/papercraft" "$icon_sets/arcade" "$icon_sets/original" "$icon_sets" 2>/dev/null || true
+
 rm -f -- "$plugin/BarWidget.qml" "$plugin/manifest.json" \
     "$plugin/i18n/en.json" "$plugin/i18n/da.json" "$plugin/i18n/ar.json" \
     "$HOME/.local/bin/cooler" \
     "$HOME/.local/share/applications/cooler.desktop" \
-    "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg" \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/cooler.svg" \
     "$HOME/.local/share/licenses/cooler/LICENSE" \
     "$HOME/.local/share/cooler/giphy.key" \
     "$HOME/.local/share/cooler/uninstall"

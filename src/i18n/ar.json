@@ -172,11 +172,11 @@
   "Use wallpaper textures as inspiration": "استخدم أنسجة الخلفية للإلهام",
   "Overlay position": "موضع طبقة القراءات",
   "Reset overlay position": "أعد ضبط موضع طبقة القراءات",
-  "All hubs": "كل المحاور",
   "Runway": "مدرج",
   "Spectrum cycle": "تدوير الطيف",
   "Serial": "تسلسلي",
   "Sapphire blue": "أزرق ياقوتي",
   "External lighting control": "التحكم الخارجي في الإضاءة",
-  "Could not update the GPU lighting.": "تعذر تحديث إضاءة بطاقة الرسومات."
+  "Could not update the GPU lighting.": "تعذر تحديث إضاءة بطاقة الرسومات.",
+  "Applies to %1 of %2 selected lighting channels.": "ينطبق على %1 من أصل %2 من قنوات الإضاءة المحددة."
 }

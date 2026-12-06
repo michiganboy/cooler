@@ -411,7 +411,7 @@ private slots:
         Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())), nullptr, savedGifs.path(), appliedImages.path());
         backend.refresh();
         QTRY_COMPARE(backend.channels().size(), 3);
-        QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave"}));
+        QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave", "liquid-temperature"}));
         QVERIFY(backend.lightingEffects("HubTwo/1").contains("liquid-temperature"));
 
         backend.lighting("all", "wave", {});
@@ -423,6 +423,14 @@ private slots:
         QCOMPARE(writes.at(0).second.value("channelIds").toArray(), QJsonArray({1}));
         QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
         QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({1, 2}));
+
+        writes.clear();
+        backend.lighting("all", "liquid-temperature", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 1);
+        QCOMPARE(writes.first().second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.first().second.value("channelIds").toArray(), QJsonArray({1, 2}));
 
         writes.clear();
         QVERIFY(backend.lightingEffects("hub/HubTwo").contains("liquid-temperature"));

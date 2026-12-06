@@ -11,7 +11,7 @@ fi
 
 install -Dm755 ./cooler "$HOME/.local/bin/cooler"
 install -Dm644 ./cooler.desktop "$HOME/.local/share/applications/cooler.desktop"
-install -Dm644 ./cooler.svg "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg"
+./install-icons ./cooler.svg ./cooler.svg.tpl
 install -Dm644 ./LICENSE "$HOME/.local/share/licenses/cooler/LICENSE"
 install -Dm755 ./uninstall "$HOME/.local/share/cooler/uninstall"
 

@@ -82,7 +82,10 @@ ApplicationWindow {
         lcdOverlayMarginDraft = -1
     }
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
-    readonly property var effectOptions: [
+    readonly property var selectedLighting: lightingChannels.filter(channel => matchesLightingTarget(channel))
+    readonly property int compatibleLights: selectedLighting.filter(
+        channel => channel.effects.includes(hardwareEffect)).length
+    readonly property var namedEffects: [
         { id: "static", name: qsTr("Solid color") },
         { id: "theme-accent", hardwareId: "static", name: qsTr("Theme accent") },
         { id: "off", name: qsTr("Off") },
@@ -104,7 +107,10 @@ ApplicationWindow {
         { id: "cpu-temperature", name: qsTr("CPU temperature") },
         { id: "gpu-temperature", name: qsTr("GPU temperature") },
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
-    ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
+    ]
+    readonly property var effectOptions: namedEffects.filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
+        .concat(supportedEffects.filter(id => !namedEffects.some(effect => effect.id === id))
+            .map(id => ({ id: id, name: id.replace(/[-_]/g, " ").replace(/^./, letter => letter.toUpperCase()) })))
     readonly property bool typing: aiDialog.opened || giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces picker models. The shared Picker pauses it while its popup is visible.
     property var openPickers: []
@@ -133,8 +139,6 @@ ApplicationWindow {
 
     function groupedChannels(channels, allLabel, hubLabel) {
         const entries = [{ key: "all", name: allLabel, kind: "group" }]
-        if (channels.some(channel => channel.gpu) && channels.some(channel => !channel.gpu))
-            entries.push({ key: "all-hubs", name: qsTr("All hubs"), kind: "group" })
         for (const members of channelsByHub(channels)) {
             const first = members[0]
             if (first.gpu) {
@@ -154,9 +158,13 @@ ApplicationWindow {
         return entries
     }
 
-    function showsLightingPreview(channel) {
+    function matchesLightingTarget(channel) {
         return channel && channel.rgb && (lightingTarget === "all" || lightingTarget === channel.key
-            || (!channel.gpu && (lightingTarget === "all-hubs" || lightingTarget === "hub/" + channel.device)))
+            || (!channel.gpu && lightingTarget === "hub/" + channel.device))
+    }
+
+    function showsLightingPreview(channel) {
+        return matchesLightingTarget(channel) && channel.effects.includes(hardwareEffect)
     }
 
     function channelName(channel) {
@@ -181,7 +189,7 @@ ApplicationWindow {
 
     function selectTarget(key) {
         lightingTarget = key
-        const selected = lightingChannels.filter(channel => showsLightingPreview(channel))
+        const selected = lightingChannels.filter(channel => matchesLightingTarget(channel))
         const first = selected[0]
         const sharedEffect = first && selected.every(channel => channel.effect === first.effect)
             && supportedEffects.includes(first.effect) ? first.effect : "static"
@@ -979,6 +987,13 @@ ApplicationWindow {
                                     }
                                 }
                             }
+                        }
+                        Caption {
+                            Layout.fillWidth: true
+                            visible: win.compatibleLights > 0 && win.compatibleLights < win.selectedLighting.length
+                            text: qsTr("Applies to %1 of %2 selected lighting channels.")
+                                .arg(win.compatibleLights).arg(win.selectedLighting.length)
+                            wrapMode: Text.Wrap
                         }
                         FanMonitor {
                             Layout.fillWidth: true

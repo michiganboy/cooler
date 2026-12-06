@@ -21,8 +21,8 @@ download https://codeload.github.com/jurkovic-nikola/OpenLinkHub/tar.gz/refs/tag
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/cooler-bundle"
-cp -- build/cooler share/cooler.desktop share/cooler.svg LICENSE README.md \
-    setup/install setup/install-hardware setup/uninstall "$stage/cooler-bundle/"
+cp -- build/cooler share/cooler.desktop share/cooler.svg share/cooler.svg.tpl LICENSE README.md \
+    setup/install setup/install-hardware setup/install-icons setup/uninstall "$stage/cooler-bundle/"
 cp -r -- plugin "$stage/cooler-bundle/"
 mkdir -p "$stage/cooler-bundle/share"
 cp -- share/screenshot.png "$stage/cooler-bundle/share/"

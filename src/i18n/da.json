@@ -172,11 +172,11 @@
   "Use wallpaper textures as inspiration": "Brug baggrundens teksturer som inspiration",
   "Overlay position": "Placering af målinger",
   "Reset overlay position": "Nulstil placering af målinger",
-  "All hubs": "Alle hubs",
   "Runway": "Løbebane",
   "Spectrum cycle": "Spektrumcyklus",
   "Serial": "Sekvens",
   "Sapphire blue": "Safirblå",
   "External lighting control": "Ekstern lysstyring",
-  "Could not update the GPU lighting.": "GPU-belysningen kunne ikke opdateres."
+  "Could not update the GPU lighting.": "GPU-belysningen kunne ikke opdateres.",
+  "Applies to %1 of %2 selected lighting channels.": "Gælder for %1 af %2 valgte lyskanaler."
 }

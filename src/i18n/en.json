@@ -175,11 +175,11 @@
   "Use wallpaper textures as inspiration": "Use wallpaper textures as inspiration",
   "Overlay position": "Overlay position",
   "Reset overlay position": "Reset overlay position",
-  "All hubs": "All hubs",
   "Runway": "Runway",
   "Spectrum cycle": "Spectrum cycle",
   "Serial": "Serial",
   "Sapphire blue": "Sapphire blue",
   "External lighting control": "External lighting control",
-  "Could not update the GPU lighting.": "Could not update the GPU lighting."
+  "Could not update the GPU lighting.": "Could not update the GPU lighting.",
+  "Applies to %1 of %2 selected lighting channels.": "Applies to %1 of %2 selected lighting channels."
 }

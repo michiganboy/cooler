@@ -1,0 +1,23 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+static=$1
+template=$2
+icon="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/cooler.svg"
+sets="$HOME/.config/omarchy/icons"
+
+if ! command -v omarchy-theme-set-icons >/dev/null; then
+    install -Dm644 "$static" "$icon"
+    exit
+fi
+
+for set in papercraft arcade; do
+    install -Dm644 "$template" "$sets/$set/cooler.svg.tpl"
+done
+install -Dm644 "$static" "$sets/original/cooler.svg"
+
+# Omarchy preserves regular overrides. Let it replace only our old bundled icon.
+if [[ -f $icon && ! -L $icon ]] && cmp -s "$static" "$icon"; then
+    rm -- "$icon"
+fi
+omarchy-theme-set-icons

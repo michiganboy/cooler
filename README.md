@@ -6,7 +6,7 @@ Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through 
 
 Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, and Performance, backed by OpenLinkHub's Quiet, Normal, and Performance curves. The panel shows temperature and RPM when the selected channel reports them. Lighting opens with **All lighting** selected. Apply a shared color or effect to all detected lighting, select **Hub · All lighting** for every RGB channel on one hub, or pick an individual channel listed under its hub. Choose a swatch, enter a hex code, or enter red, green, and blue values from 0 to 255. Choose **Theme accent** from the Effect menu to apply the current Omarchy accent. Cooler shows the effects supported by the selected hardware. The stacked hub preview shows the draft effect on the selected fans and uses live fan RPM for blade motion. Animated lighting previews approximate the effects rendered by the controller. The AIO LCD can show coolant, CPU or GPU temperature, combined readings, or a clock.
 
-On a supported Sapphire NITRO+ Radeon RX 9070 XT, **Lighting → Apply to** also lists the GPU. It offers solid color, theme accent, rainbow, runway, spectrum cycle, serial, Sapphire blue, off, and external lighting control. **All lighting** offers effects shared by the GPU and the iCUE LINK channels. Pick **All hubs** to apply hub-specific effects across the Corsair hubs. Cooler communicates directly with the GPU’s Linux OEM I²C adapter using the Nitro Glow V3 protocol documented in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/2773). It uses your existing access to that adapter and adds no files, services, or permission rules for GPU lighting. Reset your GPU lighting before uninstalling if you want to undo a setting applied to the card.
+On a supported Sapphire NITRO+ Radeon RX 9070 XT, **Lighting → Apply to** also lists the GPU. It offers solid color, theme accent, rainbow, runway, spectrum cycle, serial, Sapphire blue, off, and external lighting control. **All lighting** lists effects available on any selected device. Cooler shows how many selected channels support an effect when it applies to only some of them. Cooler communicates directly with the GPU’s Linux OEM I²C adapter using the Nitro Glow V3 protocol documented in [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/2773). It uses your existing access to that adapter and adds no files, services, or permission rules for GPU lighting. Reset your GPU lighting before uninstalling if you want to undo a setting applied to the card.
 
 Cooling opens with **All fans** selected and can apply a preset, fixed speed, or custom curve to all fans, all fans on one hub, or an individual fan. Below the curve and controls, stacked hub rows show each fan’s live RPM with a larger animated fan indicator. Blade speed changes with the RPM reading. Cooling plots the active curve when the selection shares one profile and shows live RPM or a speed range for a group. It includes a fixed fan duty and a curve with three adjustable CPU temperature points.
 
@@ -50,7 +50,10 @@ Close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. Thi
 | --- | --- |
 | `~/.local/bin/cooler` | Cooler executable, including its Qt UI and translations |
 | `~/.local/share/applications/cooler.desktop` | Omarchy launcher entry |
-| `~/.local/share/icons/hicolor/scalable/apps/cooler.svg` | Launcher icon |
+| `~/.local/share/icons/hicolor/scalable/apps/cooler.svg` | Launcher icon, linked to Omarchy’s rendered icon when icon sets are available |
+| `~/.config/omarchy/icons/{papercraft,arcade}/cooler.svg.tpl` | Cooler templates that Omarchy recolors on theme changes |
+| `~/.config/omarchy/icons/original/cooler.svg` | Cooler artwork for the Original icon set |
+| `~/.local/state/omarchy/current/icons/cooler.svg` | Generated launcher artwork |
 | `~/.local/share/licenses/cooler/LICENSE` | App license |
 | `~/.local/share/cooler/uninstall` | Full uninstall command |
 | `~/.local/share/cooler/saved-gifs/` | Copies of saved GIFs and their framing, removed by uninstall |

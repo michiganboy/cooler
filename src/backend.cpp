@@ -323,7 +323,6 @@ QList<QVariantMap> Backend::lightingTargets(const QString &target) const {
         if (!item.value("rgb").toBool())
             continue;
         const bool matches = target == "all" || item.value("key") == target
-            || (target == "all-hubs" && !item.value("gpu").toBool())
             || target == "hub/" + item.value("device").toString();
         if (matches)
             targets.append(item);
@@ -332,21 +331,24 @@ QList<QVariantMap> Backend::lightingTargets(const QString &target) const {
 }
 
 QStringList Backend::lightingEffects(const QString &target) const {
-    const auto targets = lightingTargets(target);
-    if (targets.isEmpty())
-        return {};
-
-    auto effects = targets.first().value("effects").toStringList();
-    for (const auto &item : targets) {
-        const auto supported = item.value("effects").toStringList();
-        effects.removeIf([&](const QString &effect) { return !supported.contains(effect); });
+    QStringList effects;
+    for (const auto &item : lightingTargets(target)) {
+        for (const auto &effect : item.value("effects").toStringList()) {
+            if (!effects.contains(effect))
+                effects.append(effect);
+        }
     }
     return effects;
 }
 
 void Backend::lighting(const QString &target, const QString &effect, const QString &hex) {
-    const auto targets = lightingTargets(target);
-    if (m_busy || !lightingEffects(target).contains(effect))
+    if (m_busy)
+        return;
+    auto targets = lightingTargets(target);
+    targets.removeIf([&](const QVariantMap &item) {
+        return !item.value("effects").toStringList().contains(effect);
+    });
+    if (targets.isEmpty())
         return;
 
     const bool solid = effect == "static";
