@@ -24,10 +24,21 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install the package's dependencies
-        # The package lives in omarchy-pkgs, so its PKGBUILD is the one list of what the app needs and CI reads it rather than keeping a copy.
+        # Read one dependency list. Use the pinned recipe under review until
+        # it has landed in the official repository.
         run: |
-          curl -fsSL "https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/${{ github.event.repository.name }}/PKGBUILD" -o "$RUNNER_TEMP/PKGBUILD"
-          source "$RUNNER_TEMP/PKGBUILD"
+          recipe="$RUNNER_TEMP/PKGBUILD"
+          status=$(curl --retry 2 -sSL -o "$recipe" -w '%{http_code}' \
+            https://raw.githubusercontent.com/omacom/omarchy-pkgs/master/pkgbuilds/cooler/PKGBUILD)
+          case "$status" in
+            200) ;;
+            404)
+              curl -fsSL --retry 2 -o "$recipe" \
+                https://raw.githubusercontent.com/michiganboy/omarchy-pkgs/c733be7be327928a448653058d5ecb94199388de/pkgbuilds/cooler/PKGBUILD
+              ;;
+            *) echo "Could not download the Cooler recipe (HTTP $status)." >&2; exit 1 ;;
+          esac
+          source "$recipe"
           deps=("${depends[@]}" "${makedepends[@]}" "${checkdepends[@]}")
           pacman -S --noconfirm --needed base-devel cmake dbus "${deps[@]%%[<>=]*}"
 
