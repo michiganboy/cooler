@@ -665,6 +665,33 @@ ApplicationWindow {
             contentWidth: availableWidth
             clip: true
 
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: ScrollBar {
+                id: tabScrollBar
+                objectName: "tabScrollBar"
+                parent: content
+                anchors.top: content.top
+                anchors.bottom: content.bottom
+                anchors.right: content.right
+                anchors.margins: 4
+                width: 12
+                z: 1
+                policy: content.contentHeight > content.availableHeight + 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                interactive: true
+                hoverEnabled: true
+                minimumSize: 0.08
+                padding: 2
+                contentItem: Rectangle {
+                    implicitWidth: 8
+                    radius: width / 2
+                    color: tabScrollBar.pressed || tabScrollBar.hovered ? theme.accent : Qt.alpha(theme.accent, 0.65)
+                }
+                background: Rectangle {
+                    radius: width / 2
+                    color: win.panelColor
+                }
+            }
+
             ColumnLayout {
                 width: content.availableWidth
                 spacing: 0

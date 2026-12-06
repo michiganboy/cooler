@@ -500,6 +500,12 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         window->requestActivate();
         QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *tabScrollBar = item(window->contentItem(), "tabScrollBar");
+        QVERIFY(tabScrollBar);
+        QTRY_VERIFY(tabScrollBar->isVisible());
+        QTRY_VERIFY(tabScrollBar->property("size").toReal() < 1);
+        QVERIFY(tabScrollBar->height() > window->height() / 2);
+        QVERIFY(tabScrollBar->mapToScene(QPointF()).x() > window->width() - 24);
         auto *targetPicker = item(window->contentItem(), "lightingTargetPicker");
         QVERIFY(targetPicker);
         QTRY_COMPARE(targetPicker->property("count").toInt(), 6);
@@ -701,6 +707,7 @@ private slots:
                          qPrintable(QString("LCD content %1 exceeds viewport %2 at %3×%4")
                              .arg(content->property("contentHeight").toReal()).arg(content->height())
                              .arg(window->width()).arg(window->height())));
+            QTRY_VERIFY(!tabScrollBar->isVisible());
             const QSize standardSize = window->size();
             window->resize(window->minimumWidth(), window->minimumHeight());
             QTRY_VERIFY2(content->property("contentHeight").toReal() <= content->height() + 1,
