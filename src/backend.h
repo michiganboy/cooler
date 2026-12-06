@@ -7,6 +7,8 @@
 #include <functional>
 #include <memory>
 #include <QNetworkAccessManager>
+#include <QRect>
+#include <QTemporaryDir>
 #include <QObject>
 #include <QVariantList>
 
@@ -18,6 +20,9 @@ class Backend : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QVariantList fanCurve READ fanCurve NOTIFY fanCurveChanged)
     Q_PROPERTY(int fanCurveSensor READ fanCurveSensor NOTIFY fanCurveChanged)
+    Q_PROPERTY(QUrl lcdMedia READ lcdMedia NOTIFY lcdMediaChanged)
+    Q_PROPERTY(QSize lcdMediaSize READ lcdMediaSize NOTIFY lcdMediaChanged)
+    Q_PROPERTY(bool lcdMediaAnimated READ lcdMediaAnimated NOTIFY lcdMediaChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -28,6 +33,12 @@ public:
     bool busy() const { return m_busy; }
     QVariantList fanCurve() const { return m_fanCurve; }
     int fanCurveSensor() const { return m_fanCurveSensor; }
+    QUrl lcdMedia() const { return m_lcdMedia; }
+    QSize lcdMediaSize() const { return m_lcdMediaSize; }
+    bool lcdMediaAnimated() const { return m_lcdMediaAnimated; }
+    bool stageLcdMedia(const QUrl &url, bool gifOnly = false);
+    static QRect fitLcdMedia(const QSize &size, double zoom, double x, double y);
+    static QUrl giphyMediaUrl(const QString &link);
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void preset(const QString &target, int preset);
@@ -36,11 +47,16 @@ public:
     Q_INVOKABLE void lighting(const QString &target, const QString &effect, const QString &hex);
     Q_INVOKABLE void display(int channel, int mode);
     Q_INVOKABLE void fanSettings(const QString &target, bool fixed, int low, int medium, int high);
-    Q_INVOKABLE void chooseLcdImage(int channel);
+    Q_INVOKABLE void chooseLcdImage();
+    Q_INVOKABLE void downloadGiphy(const QString &link);
+    Q_INVOKABLE void browseGiphy();
+    Q_INVOKABLE QRect lcdFrame(double zoom, double x, double y) const;
+    Q_INVOKABLE void applyLcdImage(int channel, double zoom, double x, double y);
 
 signals:
     void changed();
     void fanCurveChanged();
+    void lcdMediaChanged();
 
 private:
     void apply(int channel, const QString &path, QJsonObject values);
@@ -49,12 +65,17 @@ private:
     QList<QJsonObject> fanProfileRequests(const QString &target) const;
     void applyFanProfile(const QString &profile, QList<QJsonObject> pending, int completed = 0, int failed = 0);
     void finishChange(bool success, bool partial = false);
-    void startChange();
+    void startChange(const QString &status = "applying");
     void sendJson(const QString &path, const QJsonObject &body,
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
-    void uploadLcdImage(const QUrl &url);
+    void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
+                        const std::shared_ptr<QTemporaryDir> &staging);
     PortalFilePicker m_picker;
-    QVariantMap m_imageTarget;
+    std::unique_ptr<QTemporaryDir> m_downloads;
+    QUrl m_lcdMedia;
+    QSize m_lcdMediaSize;
+    bool m_lcdMediaAnimated = false;
+    QByteArray m_lcdMediaFormat;
     std::unique_ptr<QEventLoopLocker> m_change;
     void loadChannels(const QJsonObject &devices);
     const QUrl m_engineUrl;

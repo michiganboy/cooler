@@ -6,7 +6,9 @@ Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through 
 
 Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, and Performance, backed by OpenLinkHub's Quiet, Normal, and Performance curves. The panel shows temperature and RPM when the selected channel reports them. Lighting opens with **All lighting** selected. Apply a solid color or effect to every RGB channel across the connected hubs, select **Hub · All lighting** for every RGB channel on one hub, or pick an individual channel listed under its hub. Choose a swatch, enter a hex code, or enter red, green, and blue values from 0 to 255. Choose **Theme accent** from the Effect menu to apply the current Omarchy accent. Cooler shows the effects supported by the selected hardware. The stacked hub preview shows the draft effect on the selected fans and uses live fan RPM for blade motion. Animated lighting previews approximate the effects rendered by the controller. The AIO LCD can show coolant, CPU or GPU temperature, combined readings, or a clock.
 
-Cooling opens with **All fans** selected and can apply a preset, fixed speed, or custom curve to all fans, all fans on one hub, or an individual fan. Below the curve and controls, stacked hub rows show each fan’s live RPM with a larger animated fan indicator. Blade speed changes with the RPM reading. Cooling plots the active curve when the selection shares one profile and shows live RPM or a speed range for a group. It includes a fixed fan duty and a curve with three adjustable CPU temperature points. The LCD tab uses the desktop file picker to send GIF, JPEG, WebP, or BMP files under 5 MB to the selected LCD channel. The app sends these settings to the bundled engine over the local API.
+Cooling opens with **All fans** selected and can apply a preset, fixed speed, or custom curve to all fans, all fans on one hub, or an individual fan. Below the curve and controls, stacked hub rows show each fan’s live RPM with a larger animated fan indicator. Blade speed changes with the RPM reading. Cooling plots the active curve when the selection shares one profile and shows live RPM or a speed range for a group. It includes a fixed fan duty and a curve with three adjustable CPU temperature points.
+
+The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or paste a GIPHY page or GIF link under **Add GIPHY GIF**. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
 
 The top bar reads Linux's CPU sensor every five seconds while visible. The app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
 
@@ -16,6 +18,7 @@ The top bar reads Linux's CPU sensor every five seconds while visible. The app r
 | F | Open Cooling |
 | C | Edit the selected fan’s curve |
 | L | Open Lighting |
+| D | Open LCD |
 | ? | Show keyboard shortcuts |
 | Q | Close the window |
 

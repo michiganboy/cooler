@@ -48,6 +48,16 @@ ApplicationWindow {
     onVisibleFanProfileChanged: backend.loadFanCurve(visibleFanProfile)
     readonly property var lcd: displays.find(channel => channel.key === lcdKey) || displays[0] || ({})
     readonly property int lcdIndex: channels.findIndex(channel => channel.key === lcd.key)
+    property int lcdDraftMode: -1
+    readonly property int lcdMode: lcdDraftMode >= 0 ? lcdDraftMode : lcd.lcdMode === undefined ? 0 : lcd.lcdMode
+    readonly property bool editingLcdImage: lcdMode === 10 && backend.lcdMediaSize.width > 0
+    readonly property var lcdModes: [
+        { id: 0, name: qsTr("Coolant temperature") }, { id: 1, name: qsTr("Pump speed") },
+        { id: 2, name: qsTr("CPU temperature") }, { id: 3, name: qsTr("GPU temperature") },
+        { id: 4, name: qsTr("Combined") }, { id: 6, name: qsTr("CPU and GPU temperature") },
+        { id: 9, name: qsTr("Clock") }, { id: 10, name: qsTr("Image or GIF") }
+    ]
+    onLcdIndexChanged: lcdDraftMode = -1
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
     readonly property var effectOptions: [
         { id: "static", name: qsTr("Solid color") },
@@ -69,7 +79,7 @@ ApplicationWindow {
         { id: "gpu-temperature", name: qsTr("GPU temperature") },
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
     ].filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
-    readonly property bool typing: hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
+    readonly property bool typing: giphyDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces the picker models. Keep them stable while a menu is open.
     readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
         || fanPicker.popup.visible || lcdPicker.popup.visible || lcdModePicker.popup.visible
@@ -187,6 +197,11 @@ ApplicationWindow {
 
     Connections {
         target: backend
+        function onLcdMediaChanged() {
+            win.lcdDraftMode = 10
+            lcdPreview.resetFraming()
+        }
+
         function onChanged() {
             if (!lightingTargetPicker.initialized && win.lightingChannels.length > 0) {
                 lightingTargetPicker.initialized = true
@@ -206,6 +221,7 @@ ApplicationWindow {
     Shortcut { sequence: "?"; enabled: !win.typing && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.close() }
     Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
+    Shortcut { sequence: "D"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 2 }
     Shortcut { sequence: "F"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 1 }
     Shortcut {
         sequence: "C"
@@ -574,7 +590,14 @@ ApplicationWindow {
                             case "partial": return qsTr("Some channels updated. Apply again to retry.")
                             case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
                             case "picker": return qsTr("The system file picker could not open.")
-                            case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
+                            case "image": return qsTr("Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.")
+                            case "giphyLink": return qsTr("Paste a valid GIPHY page or GIF link.")
+                            case "giphy": return qsTr("Could not download that GIPHY GIF. Check the link or choose another GIF.")
+                            case "downloading": return qsTr("Downloading GIPHY GIF…")
+                            case "rendering": return qsTr("Preparing LCD image…")
+                            case "imageSize": return qsTr("The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.")
+                            case "ffmpeg": return qsTr("FFmpeg is needed to prepare images for the LCD.")
+                            case "render": return qsTr("Could not prepare this image for the LCD.")
                             }
                             return ""
                         }
@@ -1008,36 +1031,213 @@ ApplicationWindow {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 13
+                        spacing: 12
                         visible: win.section === 2
-                        Caption { text: qsTr("LCD channel") }
-                        Picker {
-                            id: lcdPicker
-                            textRole: "name"
-                            model: win.displays.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
-                            currentIndex: model.findIndex(item => item.key === win.lcd.key)
-                            displayText: count > 0 ? currentText : qsTr("No channels available")
-                            enabled: count > 0 && !backend.busy
-                            onActivated: index => win.lcdKey = model[index].key
-                        }
-                        Picker {
-                            id: lcdModePicker
-                            textRole: "name"
-                            enabled: win.lcdIndex >= 0 && !backend.busy
-                            displayText: qsTr("Choose display mode")
-                            model: [
-                                { id: 0, name: qsTr("Coolant temperature") }, { id: 2, name: qsTr("CPU temperature") },
-                                { id: 3, name: qsTr("GPU temperature") }, { id: 4, name: qsTr("Combined") },
-                                { id: 9, name: qsTr("Clock") }
-                            ]
-                            onActivated: index => backend.display(win.lcdIndex, model[index].id)
+
+                        Heading {
+                            objectName: "lcdDeviceName"
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            font.pixelSize: 21
+                            text: win.lcd.hardwareName || win.lcd.name || qsTr("No LCD detected")
                         }
 
-                        Action {
-                            text: qsTr("Choose LCD image")
-                            enabled: win.lcdIndex >= 0 && !backend.busy
-                            onClicked: backend.chooseLcdImage(win.lcdIndex)
+                        Picker {
+                            id: lcdPicker
+                            objectName: "lcdChannelPicker"
+                            textRole: "name"
+                            visible: win.displays.length > 1
+                            model: win.displays.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
+                            currentIndex: model.findIndex(item => item.key === win.lcd.key)
+                            enabled: !backend.busy
+                            onActivated: index => {
+                                win.lcdKey = model[index].key
+                                win.lcdDraftMode = -1
+                            }
                         }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Picker {
+                                id: lcdModePicker
+                                textRole: "name"
+                                model: win.lcdModes
+                                enabled: win.lcdIndex >= 0 && !backend.busy
+                                currentIndex: model.findIndex(item => item.id === win.lcdMode)
+                                displayText: currentIndex >= 0 ? currentText : qsTr("Choose display mode")
+                                onActivated: index => win.lcdDraftMode = model[index].id
+                            }
+
+                            Action {
+                                text: qsTr("Apply to LCD")
+                                Layout.preferredHeight: lcdModePicker.implicitHeight
+                                enabled: win.lcdIndex >= 0 && !backend.busy
+                                    && (win.editingLcdImage || lcdModePicker.currentIndex >= 0 && win.lcdMode !== 10)
+                                onClicked: {
+                                    if (win.editingLcdImage)
+                                        backend.applyLcdImage(win.lcdIndex, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY)
+                                    else
+                                        backend.display(win.lcdIndex, win.lcdMode)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: lcdPanel.implicitHeight + 28
+                            color: win.panelColor
+                            border.color: win.lineColor
+                            radius: theme.radius
+
+                            ColumnLayout {
+                                id: lcdPanel
+                                anchors.fill: parent
+                                anchors.margins: 14
+                                spacing: 10
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Heading { text: qsTr("LCD preview") }
+                                    Item { Layout.fillWidth: true }
+                                    Caption { text: "480 × 480" }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 22
+                                    LcdPreview {
+                                        id: lcdPreview
+                                        objectName: "lcdPreview"
+                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.preferredWidth: 244
+                                        Layout.preferredHeight: 244
+                                        media: backend.lcdMedia
+                                        animated: backend.lcdMediaAnimated
+                                        editable: win.editingLcdImage
+                                        orientation: (win.lcd.lcdRotation || 0) * 90
+                                        mediaRect: backend.lcdMediaSize.width > 0 ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 0, 0)
+                                        outline: win.lineColor
+                                        backing: win.panelColor
+                                        property date clock: new Date()
+                                        Timer {
+                                            interval: 1000
+                                            repeat: true
+                                            running: win.active && win.section === 2 && win.lcdMode === 9
+                                            triggeredOnStart: true
+                                            onTriggered: lcdPreview.clock = new Date()
+                                        }
+                                        readingLabel: {
+                                            if (win.lcdMode === 10 && !win.editingLcdImage)
+                                                return qsTr("Choose an image or GIF")
+                                            const mode = win.lcdModes.find(item => item.id === win.lcdMode)
+                                            return mode ? mode.name : qsTr("LCD display")
+                                        }
+                                        reading: {
+                                            switch (win.lcdMode) {
+                                            case 0: return win.temperature(win.lcd.temperature)
+                                            case 1: return win.lcd.rpm >= 0 ? qsTr("%1 RPM").arg(win.lcd.rpm) : "—"
+                                            case 2: return win.temperature(backend.cpu)
+                                            case 4: return win.temperature(win.lcd.temperature)
+                                            case 6: return win.temperature(backend.cpu)
+                                            case 9: return clock.toLocaleTimeString(Qt.locale(translator.language), Locale.ShortFormat)
+                                            default: return ""
+                                            }
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
+                                        spacing: 8
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+                                            enabled: win.lcdIndex >= 0 && !backend.busy
+                                            Action {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Choose image")
+                                                onClicked: backend.chooseLcdImage()
+                                            }
+                                            Action {
+                                                Layout.fillWidth: true
+                                                text: qsTr("Add GIPHY GIF")
+                                                onClicked: giphyDialog.open()
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: win.editingLcdImage
+                                            Caption { text: qsTr("Zoom") }
+                                            Slider {
+                                                Layout.fillWidth: true
+                                                from: 0.5
+                                                to: 4
+                                                stepSize: 0.01
+                                                value: lcdPreview.zoom
+                                                onMoved: lcdPreview.changeZoom(value)
+                                            }
+                                        }
+                                        Action {
+                                            visible: win.editingLcdImage
+                                            Layout.alignment: Qt.AlignRight
+                                            text: qsTr("Reset framing")
+                                            onClicked: lcdPreview.resetFraming()
+                                        }
+
+                                        Caption {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            visible: win.editingLcdImage
+                                            text: qsTr("Drag to move. Scroll on the preview to zoom.")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: giphyDialog
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 22
+        onOpened: giphyLink.forceActiveFocus()
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            implicitWidth: 430
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: qsTr("Add GIPHY GIF") }
+            TextField {
+                id: giphyLink
+                Layout.fillWidth: true
+                selectByMouse: true
+                placeholderText: qsTr("GIPHY link")
+                inputMethodHints: Qt.ImhUrlCharactersOnly
+                maximumLength: 4096
+                onAccepted: if (importGif.enabled) importGif.clicked()
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Action { text: qsTr("Browse GIPHY"); onClicked: backend.browseGiphy() }
+                Item { Layout.fillWidth: true }
+                Action { text: qsTr("Cancel"); onClicked: giphyDialog.close() }
+                Action {
+                    id: importGif
+                    text: qsTr("Load GIF")
+                    enabled: giphyLink.text.trim().length > 0 && !backend.busy
+                    onClicked: {
+                        backend.downloadGiphy(giphyLink.text)
+                        giphyDialog.close()
                     }
                 }
             }
@@ -1112,6 +1312,7 @@ ApplicationWindow {
             Label { text: qsTr("%1 · Edit fan curve").arg("C") }
             Label { text: qsTr("%1 · Open lighting").arg("L") }
             Label { text: qsTr("%1 · Open cooling").arg("F") }
+            Label { text: qsTr("%1 · Open LCD").arg("D") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }
             Label { text: qsTr("%1 · Close window").arg("Q") }

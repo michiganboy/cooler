@@ -70,7 +70,7 @@ void registerPortalFilterTypes() {
 
 PortalFileFilter imageFilter() {
     return {QCoreApplication::translate("PortalFilePicker", "LCD images"),
-            {{0, "*.gif"}, {0, "*.jpg"}, {0, "*.jpeg"}, {0, "*.webp"}, {0, "*.bmp"}}};
+            {{0, "*.gif"}, {0, "*.jpg"}, {0, "*.jpeg"}, {0, "*.png"}, {0, "*.webp"}, {0, "*.bmp"}}};
 }
 
 QString portalToken() {

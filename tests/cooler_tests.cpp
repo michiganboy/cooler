@@ -11,6 +11,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QStandardPaths>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -172,10 +173,23 @@ class CoolerTests : public QObject {
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
 
+    void framesLcdMediaAndRecognizesGiphyLinks() {
+        QCOMPARE(Backend::fitLcdMedia(QSize(640, 320), 1, 0, 0), QRect(0, 120, 480, 240));
+        QCOMPARE(Backend::fitLcdMedia(QSize(640, 320), 2, 0.125, -0.25), QRect(-180, -120, 960, 480));
+        QVERIFY(Backend::fitLcdMedia(QSize(), 1, 0, 0).isEmpty());
+
+        const QUrl media("https://media.giphy.com/media/cZ7rmKfFYOvYI/giphy.gif");
+        QCOMPARE(Backend::giphyMediaUrl("https://giphy.com/gifs/a-sample-cZ7rmKfFYOvYI"), media);
+        QCOMPARE(Backend::giphyMediaUrl("https://media1.giphy.com/media/v1.abcd/cZ7rmKfFYOvYI/200.gif?cid=example"), media);
+        QVERIFY(Backend::giphyMediaUrl("https://media.giphy.com.example.com/media/cZ7rmKfFYOvYI/giphy.gif").isEmpty());
+        QVERIFY(Backend::giphyMediaUrl("https://giphy.com:444/gifs/cZ7rmKfFYOvYI").isEmpty());
+    }
+
     void targetsLightingAndCoolingAcrossHubs() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         QList<QPair<QByteArray, QJsonObject>> writes;
+        QByteArray lcdUpload;
         int refreshes = 0;
         auto hub = [](const QJsonObject &channels, const QJsonArray &modes, const QJsonObject &profiles) {
             return QJsonObject{{"Product", "iCUE LINK System Hub"}, {"GetDevice", QJsonObject{
@@ -186,7 +200,7 @@ private slots:
                                    {"liquid-temperature", QJsonObject()}};
         const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}, {"rpm", 1234}};
         const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}, {"rpm", 0}};
-        const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"rgb", "static"}};
+        const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"name", "iCUE LINK TITAN 360 LCD"}, {"rgb", "static"}};
         auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
             {"HubOne", hub({{"1", first}}, {"static", "wave", "liquid-temperature"}, profiles)},
             {"HubTwo", hub({{"1", pump}, {"2", second}}, {"static", "wave", "liquid-temperature"}, profiles)}
@@ -213,6 +227,12 @@ private slots:
                     body = devices;
                 } else if (path == "/api/temperatures/graph/Normal") {
                     body = "{\"status\":1,\"data\":{\"1\":{\"sensor\":0,\"points\":[{\"x\":0,\"y\":35},{\"x\":90,\"y\":100}]}}}";
+                } else if (path == "/api/lcd/upload") {
+                    const auto payload = request.mid(split + 4, length);
+                    const auto start = payload.indexOf("\r\n\r\n") + 4;
+                    const auto boundary = payload.left(payload.indexOf("\r\n"));
+                    const auto end = payload.indexOf("\r\n" + boundary, start);
+                    lcdUpload = payload.mid(start, end - start);
                 } else {
                     writes.append({path, QJsonDocument::fromJson(request.mid(split + 4, length)).object()});
                 }
@@ -319,7 +339,7 @@ private slots:
         QTRY_COMPARE(targetPicker->property("count").toInt(), 6);
         const QStringList expectedTargets{
             "All lighting", "Hub 1 · All lighting", "Hub 1 · Channel 1 · ",
-            "Hub 2 · All lighting", "Hub 2 · Channel 1 · ", "Hub 2 · Channel 2 · "
+            "Hub 2 · All lighting", "Hub 2 · Channel 1 · iCUE LINK TITAN 360 LCD", "Hub 2 · Channel 2 · "
         };
         for (int index = 0; index < expectedTargets.size(); ++index) {
             QString entry;
@@ -431,6 +451,51 @@ private slots:
         QTRY_VERIFY(window->isActive());
         QTest::keyClick(window, Qt::Key_L);
         QTRY_VERIFY(!runningFan->property("running").toBool());
+
+        timer->setProperty("interval", 4000);
+        QTest::keyClick(window, Qt::Key_D);
+        QCOMPARE(window->property("section").toInt(), 2);
+        const auto *lcdName = item(window->contentItem(), "lcdDeviceName");
+        const auto *lcdPicker = item(window->contentItem(), "lcdChannelPicker");
+        auto *preview = item(window->contentItem(), "lcdPreview");
+        QVERIFY(lcdName && lcdPicker && preview);
+        QCOMPARE(lcdName->property("text").toString(), QString("iCUE LINK TITAN 360 LCD"));
+        QVERIFY(!lcdPicker->isVisible());
+
+        const auto sourcePath = dir.filePath("framing.png");
+        QImage source(400, 200, QImage::Format_RGB32);
+        source.fill(Qt::red);
+        QVERIFY(source.save(sourcePath));
+        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(sourcePath)));
+        QVERIFY(preview->property("editable").toBool());
+        QCOMPARE(preview->property("mediaRect").toRect(), QRect(0, 120, 480, 240));
+        QVERIFY(preview->setProperty("zoom", 2.0));
+        QVERIFY(preview->setProperty("panY", 0.25));
+        QCOMPARE(preview->property("mediaRect").toRect(), QRect(-240, 120, 960, 480));
+        const auto screenshotPixel = [window, preview](const QPointF &point) {
+            const auto screenshot = window->grabWindow();
+            const auto pixel = (preview->mapToScene(point) * screenshot.devicePixelRatio()).toPoint();
+            return screenshot.rect().contains(pixel) ? screenshot.pixelColor(pixel) : QColor();
+        };
+        QTRY_VERIFY(screenshotPixel(preview->boundingRect().center()).red() > 245);
+        QVERIFY(screenshotPixel(QPointF(12, preview->height() - 12)).red() < 245);
+
+
+        if (!QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+            QTRY_VERIFY(!backend.busy());
+            writes.clear();
+            backend.applyLcdImage(window->property("lcdIndex").toInt(), 2, 0, 0.25);
+            QTRY_VERIFY(!backend.busy());
+            QCOMPARE(backend.status(), QString("applied"));
+            const auto frame = QImage::fromData(lcdUpload, "JPEG");
+            QCOMPARE(frame.size(), QSize(480, 480));
+            QVERIFY(frame.pixelColor(240, 100).red() < 5);
+            QVERIFY(frame.pixelColor(240, 140).red() > 245);
+            QCOMPARE(writes.size(), 2);
+            QCOMPARE(writes.at(0).first, QByteArray("/api/lcd/image"));
+            QCOMPARE(writes.at(1).first, QByteArray("/api/lcd"));
+            QCOMPARE(writes.at(1).second.value("mode").toInt(), 10);
+        }
     }
 
     void readsCpuPackageTemperature() {
