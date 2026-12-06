@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="158" height="43" viewBox="0 0 158 43">
   <defs>
     <linearGradient id="ice" x2="0%" y2="100%" gradientUnits="objectBoundingBox">
-      <stop stop-color="#d8f6ff"/>
-      <stop offset=".55" stop-color="#83d1ee"/>
-      <stop offset="1" stop-color="#5597d0"/>
+      <stop stop-color="#b9d7ee"/>
+      <stop offset=".55" stop-color="#80b9df"/>
+      <stop offset="1" stop-color="#5689b8"/>
     </linearGradient>
   </defs>
   <g fill="url(#ice)" stroke="#294a72" stroke-width="2" stroke-linejoin="round" >
@@ -14,12 +14,12 @@
     <path d="M109 10h21v7h-14v4h12v6h-12v5h14v7h-21Z"/>
     <path fill-rule="evenodd" d="M134 10h11c8 0 12 3 12 10 0 4-2 7-5 9l6 10h-8l-5-9h-4v9h-7Zm7 7v7h4c3 0 5-1 5-4 0-2-2-3-5-3Z"/>
   </g>
-  <g fill="#f5fcff" stroke="#a6d6ec" stroke-width="1.2" stroke-linejoin="round">
-    <path d="M4 12c1-3 4-4 6-6 2-2 5-3 8-1 4 1 6 3 5 6 0 2-2 2-4 1-3-1-6-1-8 2-2 2-6 2-7-2Z"/>
-    <path d="M28 12c1-3 5-5 8-7 4-2 8-1 11 2 2 2 4 5 2 7-2 1-4-1-6-2-3-1-6-1-9 2-2 2-6 1-6-2Z"/>
-    <path d="M57 12c2-4 5-4 8-6 4-2 8-1 11 1 2 2 4 4 2 6-2 2-5-1-8-1-3-1-5 0-7 2-2 2-7 1-6-2Z"/>
-    <path d="M84 10c0-2 2-4 4-4 3-1 5 0 6 3 1 3 0 4-2 4l-3-1c-2 2-6 1-5-2Z"/>
-    <path d="M108 11c0-2 2-4 5-4l4 1c2-3 5-2 8-1 3 0 6 1 6 4 0 2-2 3-4 2l-6-1c-2 1-4 3-6 2l-3-1c-2 1-5 0-4-2Z"/>
-    <path d="M133 11c0-3 2-4 6-4 2-3 7-3 10-1 3 1 6 3 6 6 0 2-3 3-5 1-3-1-6-2-9 0-3 2-8 1-8-2Z"/>
+  <g fill="#f6fbff">
+    <path d="M5 13l3-3 3-1 2-2 4 1 2 1 3 3-3-1-2 1-3-1-2 1-3-1Z"/>
+    <path d="M30 13l3-3 3-1 2-2 4 1 4 2 2 3-4-1-2 1-4-2-4 1Z"/>
+    <path d="M59 13l4-4 3-1 2-1 4 1 3 2 2 3-4-1-3 1-2-2-3 1-2-1Z"/>
+    <path d="M85 11V9l2-1 2 1 2-1 1 1v2l-2-1-2 2-2-1Z"/>
+    <path d="M109 11V9l3-1 4 1 3-1 3 1 3-1 5 1v2l-5 1-3-2-4 1-4-1-3 2Z"/>
+    <path d="M134 11V9l3-1 3 1 3-2 3 1 4 1 4 3-4-1-3 1-3-2-3 1-3-1-2 2Z"/>
   </g>
 </svg>

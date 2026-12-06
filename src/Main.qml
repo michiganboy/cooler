@@ -528,6 +528,8 @@ ApplicationWindow {
         id: monitor
         property bool lightingPreview: false
         property real previewTime: 0
+        readonly property var selectedGpu: lightingPreview
+            ? win.gpuLighting.find(channel => channel.key === win.lightingTarget) : null
         Timer {
             interval: 45
             repeat: true
@@ -559,8 +561,64 @@ ApplicationWindow {
                 }
             }
 
+            Item {
+                objectName: "gpuCardPreview"
+                Layout.fillWidth: true
+                implicitHeight: Math.min(width, 680) * 278 / 760
+                visible: !!monitor.selectedGpu
+                Accessible.role: Accessible.Graphic
+                Accessible.name: monitor.selectedGpu?.name || ""
+
+                Item {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, 680)
+                    height: width * 278 / 760
+
+                    Canvas {
+                        id: lightBar
+                        x: parent.width * 71 / 760
+                        y: parent.height * 183 / 278
+                        width: parent.width * 628 / 760
+                        height: parent.height * 18 / 278
+                        readonly property color tint: win.previewColor
+                        readonly property string effect: win.hardwareEffect
+                        readonly property real phase: monitor.previewTime
+                        onTintChanged: requestPaint()
+                        onEffectChanged: requestPaint()
+                        onPhaseChanged: requestPaint()
+                        onVisibleChanged: if (visible) requestPaint()
+
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.fillStyle = "#26221f"
+                            ctx.fillRect(0, 0, width, height)
+                            if (effect === "off" || effect === "gpu-external")
+                                return
+                            const gradient = ctx.createLinearGradient(0, 0, width, 0)
+                            for (let index = 0; index <= 24; index++) {
+                                const position = index / 24
+                                gradient.addColorStop(position, LightingPreview.ledColor(effect, position,
+                                    phase, 0, { first: tint }))
+                            }
+                            ctx.fillStyle = gradient
+                            ctx.fillRect(0, 0, width, height)
+                            ctx.fillStyle = "#44ffffff"
+                            ctx.fillRect(0, height * 0.16, width, Math.max(1, height * 0.13))
+                        }
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        source: "qrc:/sapphire-nitro-rx9070xt.svg"
+                        sourceSize.width: width * Screen.devicePixelRatio
+                        sourceSize.height: height * Screen.devicePixelRatio
+                    }
+                }
+            }
+
             Repeater {
-                model: monitor.lightingPreview ? win.gpuLighting.length : 0
+                model: monitor.lightingPreview && !monitor.selectedGpu ? win.gpuLighting.length : 0
                 delegate: RowLayout {
                     id: gpuPreview
                     required property int index
@@ -594,11 +652,12 @@ ApplicationWindow {
 
             ColumnLayout {
                 Layout.fillWidth: true
+                visible: !monitor.selectedGpu && win.fanHubs.length > 0
                 spacing: 10
 
                 Repeater {
                     // Use counts so RPM refreshes don't recreate the tiles.
-                    model: win.fanHubs.length
+                    model: monitor.selectedGpu ? 0 : win.fanHubs.length
                     delegate: Rectangle {
                         id: hubMonitor
                         required property int index

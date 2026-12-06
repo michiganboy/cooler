@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="760" height="278" viewBox="0 0 760 278">
+  <defs>
+    <linearGradient id="shroud" x2="22%" y2="100%">
+      <stop stop-color="#b4aaa0"/>
+      <stop offset=".52" stop-color="#82786e"/>
+      <stop offset="1" stop-color="#62584f"/>
+    </linearGradient>
+    <linearGradient id="frame" x2="0%" y2="100%">
+      <stop stop-color="#8f8274"/>
+      <stop offset=".3" stop-color="#514940"/>
+      <stop offset="1" stop-color="#28241f"/>
+    </linearGradient>
+    <radialGradient id="hub">
+      <stop stop-color="#6c6864"/>
+      <stop offset="1" stop-color="#302e2e"/>
+    </radialGradient>
+    <linearGradient id="blade" x2="0%" y2="100%">
+      <stop stop-color="#5b5855"/>
+      <stop offset="1" stop-color="#222223"/>
+    </linearGradient>
+    <path id="fan-blade" d="M-7-15C-34-26-29-67-10-79c10-2 23 0 30 5C1-66-13-39 5-17Z"/>
+    <g id="fan">
+      <circle r="85" fill="#262321" stroke="#aaa191" stroke-width="2"/>
+      <circle r="81" fill="#171617" stroke="#45413e" stroke-width="2"/>
+      <g fill="url(#blade)" stroke="#5b5350" stroke-width=".8">
+        <use xlink:href="#fan-blade"/><use xlink:href="#fan-blade" transform="rotate(36)"/><use xlink:href="#fan-blade" transform="rotate(72)"/>
+        <use xlink:href="#fan-blade" transform="rotate(108)"/><use xlink:href="#fan-blade" transform="rotate(144)"/><use xlink:href="#fan-blade" transform="rotate(180)"/>
+        <use xlink:href="#fan-blade" transform="rotate(216)"/><use xlink:href="#fan-blade" transform="rotate(252)"/><use xlink:href="#fan-blade" transform="rotate(288)"/>
+        <use xlink:href="#fan-blade" transform="rotate(324)"/>
+      </g>
+      <circle r="21" fill="url(#hub)" stroke="#6f6863"/>
+      <path d="M-10 9V-9h4l12 11V-9h4V9H6L-6-2V9Z" fill="#a6a19a"/>
+    </g>
+    <pattern id="lattice" width="46" height="30" x="57" y="177" patternUnits="userSpaceOnUse">
+      <path d="M-23 0 23 30 69 0M-23 30 23 0 69 30M0 0h46M0 15h46" fill="none" stroke="#24211f" stroke-width="2.7"/>
+      <path d="M-23 0 23 30 69 0M-23 30 23 0 69 30M0 0h46M0 15h46" fill="none" stroke="#62594f" stroke-width=".7"/>
+    </pattern>
+    <pattern id="machining" width="3" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 3 3 0" stroke="#eee4d1" stroke-opacity=".18" stroke-width=".6"/>
+    </pattern>
+    <path id="top" d="M63 47h618q10 0 16 9l39 111H30L53 60q3-13 10-13Z"/>
+  </defs>
+  <path d="M50 62H29V45H15v10h6v168h-7v16h15v-16h22Z" fill="#8c8276" stroke="#332d28" stroke-width="2"/>
+  <path d="M25 82h12m-12 13h12m-12 13h12m-12 13h12m-12 13h12m-12 13h12m-12 13h12" stroke="#514940" stroke-width="3"/>
+  <use xlink:href="#top" fill="url(#shroud)" stroke="#555047" stroke-width="2"/>
+  <use xlink:href="#top" fill="url(#machining)"/>
+  <path d="M67 52h609m-634 109h678" stroke="#cfc4b2" stroke-opacity=".65" fill="none"/>
+  <g>
+    <use xlink:href="#fan" transform="translate(165 108) scale(1.05 .62)"/>
+    <use xlink:href="#fan" transform="translate(381 108) scale(1.05 .62)"/>
+    <use xlink:href="#fan" transform="translate(597 108) scale(1.05 .62)"/>
+  </g>
+  <path d="M32 164h702l-8 68q-1 6-8 6H46q-7 0-8-8Z M71 183v18h628v-18Z" fill-rule="evenodd" fill="url(#frame)" stroke="#a19584" stroke-width="2"/>
+  <path d="M51 177h666l-6 48H58Zm20 6v18h628v-18Z" fill="#24211e" fill-rule="evenodd"/>
+  <path d="M51 177h666l-6 48H58Z" fill="url(#lattice)" stroke="#181715" stroke-width="2"/>
+  <path d="M63 213h513m-509 8h511" stroke="#74685b" opacity=".26"/>
+  <path d="M603 210h92l-1 12h-92Z" fill="#38312b"/>
+  <text x="608" y="219" fill="#b9aa96" font-family="sans-serif" font-size="9" font-weight="bold">RADEON</text>
+  <g fill="#74695b" stroke="#24201c">
+    <circle cx="107" cy="177" r="5"/><circle cx="380" cy="177" r="5"/><circle cx="651" cy="177" r="5"/>
+  </g>
+  <path d="M105 177h4m269 0h4m267 0h4" stroke="#27241f"/>
+</svg>

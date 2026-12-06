@@ -6,6 +6,7 @@
     <file>giphy-light.png</file>
         <file alias="LightingPreview.js">LightingPreview.js</file>
         <file alias="cooler-wordmark.svg">../share/cooler-wordmark.svg</file>
+        <file alias="sapphire-nitro-rx9070xt.svg">../share/sapphire-nitro-rx9070xt.svg</file>
         <file alias="cooler.svg">../share/cooler.svg</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
