@@ -111,7 +111,7 @@ ApplicationWindow {
     readonly property var effectOptions: namedEffects.filter(effect => supportedEffects.includes(effect.hardwareId || effect.id))
         .concat(supportedEffects.filter(id => !namedEffects.some(effect => effect.id === id))
             .map(id => ({ id: id, name: id.replace(/[-_]/g, " ").replace(/^./, letter => letter.toUpperCase()) })))
-    readonly property bool typing: aiDialog.opened || giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
+    readonly property bool typing: settingsKey.activeFocus || confirmUninstall.opened || aiDialog.opened || giphyDialog.opened || savedGifsDialog.opened || hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
     // Refresh replaces picker models. The shared Picker pauses it while its popup is visible.
     property var openPickers: []
     readonly property bool menuOpen: openPickers.length > 0
@@ -305,6 +305,7 @@ ApplicationWindow {
     Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
     Shortcut { sequence: "A"; enabled: win.section === 2 && !win.typing && !win.menuOpen && !help.opened; onActivated: aiDialog.open() }
     Shortcut { sequence: "G"; enabled: win.section === 2 && !win.typing && !help.opened && win.lcdIndex >= 0 && !backend.busy; onActivated: giphyDialog.open() }
+    Shortcut { sequence: "S"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 3 }
     Shortcut { sequence: "D"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 2 }
     Shortcut { sequence: "F"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 1 }
     Shortcut {
@@ -772,6 +773,12 @@ ApplicationWindow {
                 Heading { text: win.temperature(backend.gpu); font.pixelSize: 23 }
                 Caption { text: qsTr("Coolant temperature") }
                 Heading { text: win.temperature(backend.coolant); font.pixelSize: 23 }
+                LcdAction {
+                    objectName: "settingsButton"
+                    text: qsTr("Settings")
+                    primary: win.section === 3
+                    onClicked: win.section = 3
+                }
             }
         }
 
@@ -823,7 +830,7 @@ ApplicationWindow {
 
                     Heading {
                         font.pixelSize: 30
-                        text: [qsTr("Lighting"), qsTr("Cooling"), qsTr("LCD display")][win.section]
+                        text: [qsTr("Lighting"), qsTr("Cooling"), qsTr("LCD display"), qsTr("Settings")][win.section]
                     }
 
                     Label {
@@ -853,6 +860,63 @@ ApplicationWindow {
                             }
                         }
                         visible: text.length > 0 && !(aiDialog.opened && backend.status.startsWith("ai"))
+                    }
+
+                    ColumnLayout {
+                        visible: win.section === 3
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        Heading { text: qsTr("GIPHY API key") }
+                        Caption {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: backend.giphyReady ? qsTr("A GIPHY API key is saved.")
+                                : qsTr("Enter a GIPHY API key to enable search.")
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            TextField {
+                                id: settingsKey
+                                objectName: "settingsGiphyKey"
+                                Layout.fillWidth: true
+                                echoMode: TextInput.Password
+                                placeholderText: qsTr("GIPHY API key")
+                                maximumLength: 256
+                                onAccepted: if (saveSettingsKey.enabled) saveSettingsKey.clicked()
+                                Connections {
+                                    target: win
+                                    function onSectionChanged() { if (win.section !== 3) settingsKey.clear() }
+                                }
+                            }
+                            LcdAction {
+                                text: qsTr("Get a key")
+                                onClicked: backend.giphyDeveloper()
+                            }
+                            LcdAction {
+                                id: saveSettingsKey
+                                primary: true
+                                text: qsTr("Save key")
+                                enabled: settingsKey.text.trim().length > 0 && backend.giphyStatus !== "searching"
+                                onClicked: {
+                                    backend.setGiphyKey(settingsKey.text)
+                                    if (backend.giphyStatus !== "saveFailed")
+                                        settingsKey.clear()
+                                }
+                            }
+                        }
+                        Caption {
+                            visible: backend.giphyStatus === "saveFailed"
+                            text: qsTr("Could not save the GIPHY API key.")
+                        }
+                        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.lineColor }
+                        LcdAction {
+                            objectName: "uninstallButton"
+                            text: qsTr("Uninstall Cooler")
+                            Layout.fillWidth: false
+                            enabled: !backend.busy
+                            onClicked: confirmUninstall.open()
+                        }
                     }
 
                     ColumnLayout {
@@ -1819,6 +1883,67 @@ ApplicationWindow {
     }
 
     Popup {
+        id: confirmUninstall
+        objectName: "confirmUninstall"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(420, win.width - 40)
+        padding: 20
+        modal: true
+        focus: true
+        property bool launchFailed: false
+        onOpened: {
+            launchFailed = false
+            cancelUninstall.forceActiveFocus()
+        }
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: qsTr("Uninstall Cooler") }
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: backend.packagedInstall
+                    ? qsTr("This removes the app and widget. Saved profiles and media are kept.")
+                    : qsTr("This removes the app, widget, hardware service, and saved Cooler data.")
+            }
+            Caption {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: confirmUninstall.launchFailed
+                text: qsTr("Could not open the uninstaller.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                LcdAction {
+                    id: cancelUninstall
+                    text: qsTr("Cancel")
+                    onClicked: confirmUninstall.close()
+                }
+                LcdAction {
+                    primary: true
+                    text: qsTr("Uninstall")
+                    enabled: !backend.busy
+                    onClicked: {
+                        if (backend.uninstall()) {
+                            confirmUninstall.close()
+                            win.close()
+                        } else {
+                            confirmUninstall.launchFailed = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
         id: confirmGifDeletion
         anchors.centerIn: Overlay.overlay
         width: Math.min(380, win.width - 40)
@@ -1880,14 +2005,7 @@ ApplicationWindow {
         focus: true
         padding: 22
         width: Math.min(644, win.width - 40)
-        property bool editingKey: false
-        onOpened: {
-            editingKey = !backend.giphyReady
-            if (editingKey)
-                giphyKey.forceActiveFocus()
-            else
-                giphyQuery.forceActiveFocus()
-        }
+        onOpened: if (backend.giphyReady) giphyQuery.forceActiveFocus()
         background: Rectangle {
             color: theme.background
             border.color: theme.accent
@@ -1902,7 +2020,7 @@ ApplicationWindow {
 
             RowLayout {
                 Layout.fillWidth: true
-                visible: !giphyDialog.editingKey
+                visible: backend.giphyReady
                 TextField {
                     id: giphyQuery
                     Layout.fillWidth: true
@@ -1917,49 +2035,22 @@ ApplicationWindow {
                     enabled: giphyQuery.text.trim().length > 0 && backend.giphyStatus !== "searching"
                     onClicked: backend.searchGiphy(giphyQuery.text)
                 }
-                LcdAction {
-                    text: qsTr("API key")
-                    enabled: backend.giphyStatus !== "searching"
-                    onClicked: {
-                        giphyDialog.editingKey = true
-                        giphyKey.forceActiveFocus()
-                    }
-                }
             }
 
-            Caption {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                visible: giphyDialog.editingKey
-                text: qsTr("Enter a GIPHY API key to enable search.")
-            }
             RowLayout {
                 Layout.fillWidth: true
-                visible: giphyDialog.editingKey
-                TextField {
-                    id: giphyKey
+                visible: !backend.giphyReady
+                Caption {
                     Layout.fillWidth: true
-                    echoMode: TextInput.Password
-                    placeholderText: qsTr("GIPHY API key")
-                    maximumLength: 256
-                    onAccepted: if (saveKey.enabled) saveKey.clicked()
+                    wrapMode: Text.Wrap
+                    text: qsTr("Enter a GIPHY API key to enable search.")
                 }
                 LcdAction {
-                    text: qsTr("Get a key")
-                    onClicked: backend.giphyDeveloper()
-                }
-                LcdAction {
-                    id: saveKey
-                    primary: true
-                    text: qsTr("Save key")
-                    enabled: giphyKey.text.trim().length > 0
+                    text: qsTr("Open Settings")
                     onClicked: {
-                        backend.setGiphyKey(giphyKey.text)
-                        if (backend.giphyStatus !== "saveFailed") {
-                            giphyKey.clear()
-                            giphyDialog.editingKey = false
-                            giphyQuery.forceActiveFocus()
-                        }
+                        giphyDialog.close()
+                        win.section = 3
+                        settingsKey.forceActiveFocus()
                     }
                 }
             }
@@ -1974,7 +2065,6 @@ ApplicationWindow {
                     case "keyRejected": return qsTr("GIPHY rejected the API key.")
                     case "rateLimited": return qsTr("GIPHY search limit reached. Try again later.")
                     case "searchFailed": return qsTr("GIPHY search failed. Try again.")
-                    case "saveFailed": return qsTr("Could not save the GIPHY API key.")
                     default: return ""
                     }
                 }
@@ -1983,7 +2073,7 @@ ApplicationWindow {
                 id: gifResults
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 224 : 0
-                visible: !giphyDialog.editingKey && count > 0
+                visible: backend.giphyReady && count > 0
                 clip: true
                 keyNavigationEnabled: true
                 cellWidth: width / 4
@@ -2101,6 +2191,7 @@ ApplicationWindow {
             Label { text: qsTr("%1 · Open lighting").arg("L") }
             Label { text: qsTr("%1 · Open cooling").arg("F") }
             Label { text: qsTr("%1 · Open LCD").arg("D") }
+            Label { text: qsTr("%1 · Open Settings").arg("S") }
             Label { text: qsTr("%1 · Open GIPHY on LCD").arg("G") }
             Label { text: qsTr("%1 · Generate an LCD visual").arg("A") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }

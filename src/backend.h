@@ -18,6 +18,7 @@ class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList giphyResults MEMBER m_giphyResults NOTIFY giphyChanged)
     Q_PROPERTY(QString giphyStatus MEMBER m_giphyStatus NOTIFY giphyChanged)
+    Q_PROPERTY(bool packagedInstall READ packagedInstall CONSTANT)
     Q_PROPERTY(bool giphyReady READ giphyReady NOTIFY giphyChanged)
     Q_PROPERTY(QVariantList savedGifs READ savedGifs NOTIFY savedGifsChanged)
     Q_PROPERTY(QVariantMap lcdDesign READ lcdDesign NOTIFY lcdDesignChanged)
@@ -81,6 +82,8 @@ public:
     Q_INVOKABLE void setGiphyKey(const QString &key);
     Q_INVOKABLE void searchGiphy(const QString &query);
     Q_INVOKABLE void giphyDeveloper();
+    Q_INVOKABLE bool uninstall();
+    bool packagedInstall() const;
     Q_INVOKABLE QRect lcdFrame(double zoom, double x, double y) const;
     Q_INVOKABLE void applyLcdImage(int channel, double zoom, double x, double y, int overlay = -1, bool appliedImage = false, int overlayMargin = 60);
 

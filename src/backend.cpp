@@ -5,6 +5,7 @@
 #include <QtConcurrentRun>
 
 #include <QColor>
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QImageReader>
@@ -810,6 +811,22 @@ QUrl Backend::giphyMediaUrl(const QString &link) {
     if (id.isEmpty())
         return {};
     return QUrl("https://media.giphy.com/media/" + id + "/giphy.gif");
+}
+
+bool Backend::packagedInstall() const {
+    return QCoreApplication::applicationFilePath() == QStringLiteral("/usr/bin/cooler");
+}
+
+bool Backend::uninstall() {
+    if (m_busy)
+        return false;
+    const QString installer = packagedInstall() ? QStringLiteral("/usr/lib/cooler/uninstall")
+        : QDir::home().filePath(".local/share/cooler/uninstall");
+    const auto launcher = QStandardPaths::findExecutable("omarchy-launch-tui");
+    if (!QFileInfo(installer).isExecutable() || launcher.isEmpty())
+        return false;
+    return QProcess::startDetached(launcher, {"--app-id=org.omarchy.cooler-uninstall", "/usr/bin/bash",
+        "-c", R"(if ! "$1"; then printf '\nPress Enter to close. '; read -r _; fi)", "cooler-uninstall", installer});
 }
 
 void Backend::giphyDeveloper() {

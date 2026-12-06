@@ -122,7 +122,6 @@
   "%1 · Open GIPHY on LCD": "%1 · افتح GIPHY على شاشة LCD",
   "Search GIPHY": "ابحث في GIPHY",
   "Search": "بحث",
-  "API key": "مفتاح API",
   "Enter a GIPHY API key to enable search.": "أدخل مفتاح API من GIPHY لتفعيل البحث.",
   "GIPHY API key": "مفتاح API من GIPHY",
   "Get a key": "احصل على مفتاح",
@@ -178,5 +177,14 @@
   "Sapphire blue": "أزرق ياقوتي",
   "External lighting control": "التحكم الخارجي في الإضاءة",
   "Could not update the GPU lighting.": "تعذر تحديث إضاءة بطاقة الرسومات.",
-  "Applies to %1 of %2 selected lighting channels.": "ينطبق على %1 من أصل %2 من قنوات الإضاءة المحددة."
+  "Applies to %1 of %2 selected lighting channels.": "ينطبق على %1 من أصل %2 من قنوات الإضاءة المحددة.",
+  "Settings": "الإعدادات",
+  "Open Settings": "فتح الإعدادات",
+  "A GIPHY API key is saved.": "تم حفظ مفتاح GIPHY.",
+  "Uninstall Cooler": "إلغاء تثبيت Cooler",
+  "Uninstall": "إلغاء التثبيت",
+  "This removes the app and widget. Saved profiles and media are kept.": "سيُزال التطبيق والأداة مع الاحتفاظ بالملفات الشخصية والوسائط المحفوظة.",
+  "This removes the app, widget, hardware service, and saved Cooler data.": "سيُزال التطبيق والأداة وخدمة الأجهزة وبيانات Cooler المحفوظة.",
+  "Could not open the uninstaller.": "تعذر فتح برنامج إلغاء التثبيت.",
+  "%1 · Open Settings": "%1 · فتح الإعدادات"
 }

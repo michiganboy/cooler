@@ -1058,6 +1058,27 @@ private slots:
         QVERIFY(QTest::qWaitForWindowActive(window));
 
         QVERIFY(item(window->contentItem(), "status"));
+        auto *settings = item(window->contentItem(), "settingsButton");
+        QVERIFY(settings && settings->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          settings->mapToScene(settings->boundingRect().center()).toPoint());
+        QTRY_COMPARE(window->property("section").toInt(), 3);
+        auto *key = item(window->contentItem(), "settingsGiphyKey");
+        QVERIFY(key && key->isVisible());
+        QVERIFY(key->setProperty("text", "test-entry"));
+        auto *uninstall = item(window->contentItem(), "uninstallButton");
+        auto *confirm = window->findChild<QObject *>("confirmUninstall");
+        QVERIFY(uninstall && confirm);
+        QTRY_VERIFY(uninstall->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          uninstall->mapToScene(uninstall->boundingRect().center()).toPoint());
+        QTRY_VERIFY(confirm->property("opened").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!confirm->property("visible").toBool());
+        QVERIFY(window->isVisible());
+        QVERIFY(window->setProperty("section", 0));
+        QCOMPARE(key->property("text").toString(), QString());
+
 
         auto *help = window->findChild<QObject *>("help");
         QTest::keyClick(window, '?');

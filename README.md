@@ -12,7 +12,7 @@ On a supported Sapphire NITRO+ Radeon RX 9070 XT, **Lighting → Apply to** also
 
 Cooling opens with **All fans** selected and can apply a preset, fixed speed, or custom curve to all fans, all fans on one hub, or an individual fan. Below the curve and controls, stacked hub rows show each fan’s live RPM with a larger animated fan indicator. Blade speed changes with the RPM reading. Cooling plots the active curve when the selection shares one profile and shows live RPM or a speed range for a group. It includes a fixed fan duty and a curve with three adjustable CPU temperature points.
 
-The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or open **Add GIPHY GIF** to search by keyword and select a thumbnail. Search requires a [GIPHY developer key](https://developers.giphy.com/dashboard/). GIF selections are saved automatically. Open **Saved GIFs** to preview, reopen, or delete them. **Apply to LCD** also saves your framing, and **Save GIF** lets you give the selection a name. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
+The **LCD** tab shows the display’s name. Use **Choose image** for a local GIF, JPEG, PNG, WebP, or BMP, or open **Add GIPHY GIF** to search by keyword and select a thumbnail. Add your [GIPHY developer key](https://developers.giphy.com/dashboard/) in **Settings**, below the temperature readings. GIF selections are saved automatically. Open **Saved GIFs** to preview, reopen, or delete them. **Apply to LCD** also saves your framing, and **Save GIF** lets you give the selection a name. Drag the image inside the circular preview to move it, and scroll or use the **Zoom** slider to resize it. **Apply to LCD** sends the 480 × 480 frame to the bundled controller. The image preview matches the crop on the LCD. Built-in readings and the clock have an illustrative preview. Cooler uses the system FFmpeg executable for framing, and the controller limits uploads to 5 MB.
 
 The app and top bar show CPU, GPU, and coolant temperatures. Hover over the top-bar widget to see temperatures, pump RPM, and fan RPM by hub. The widget refreshes every five seconds while visible, and the app refreshes every four seconds while active. The Cooler hardware service manages the fans and LCD when the window is closed. Its API listens on loopback with the dashboard disabled.
 
@@ -23,6 +23,7 @@ The app and top bar show CPU, GPU, and coolant temperatures. Hover over the top-
 | C | Edit the selected fan’s curve |
 | L | Open Lighting |
 | D | Open LCD |
+| S | Open Settings |
 | G | Open GIPHY from the LCD tab |
 | A | Generate a visual from the LCD tab |
 | ? | Show keyboard shortcuts |
@@ -35,6 +36,8 @@ The app and top bar show CPU, GPU, and coolant temperatures. Hover over the top-
 ![Cooling tab with the Balanced fan curve and live fan speeds](share/screenshots/cooling.png)
 
 ![LCD tab with a circular preview and a live CPU temperature overlay](share/screenshots/lcd.png)
+
+![Settings with the GIPHY key field and uninstall button](share/screenshots/settings.png)
 
 ![Omarchy top-bar widget and its hover popup with temperatures, pump speed, and fan speeds by hub](share/screenshots/bar-tooltip.png)
 
@@ -54,7 +57,7 @@ When building from this checkout, run `bin/test` for the offscreen tests. Run `s
 
 ## Remove the installation
 
-Close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. This removes the app, bar widget, related caches, hardware service, USB access rules, and service account. It also deletes the engine’s saved profiles and imported LCD images from `/opt/Cooler/`. The source checkout and any unpacked distribution archive can be deleted separately.
+Choose **Settings → Uninstall Cooler**, or close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. This removes the app, bar widget, related caches, hardware service, USB access rules, and service account. It also deletes the engine’s saved profiles and imported LCD images from `/opt/Cooler/`. The source checkout and any unpacked distribution archive can be deleted separately.
 
 ### Installation inventory on this desktop
 
@@ -91,7 +94,7 @@ Reconnect your iCUE LINK hubs if the new device rules have not yet taken effect.
 Use either the standalone bundle or the Arch package on a machine. The
 standalone uninstaller removes its installation and saved hardware profiles.
 
-Before removing the Arch package, run `cooler-bar remove` as your desktop user
+Choose **Settings → Uninstall Cooler** to remove a package-managed installation. For manual removal, first run `cooler-bar remove` as your desktop user
 and `sudo systemctl disable --now cooler-hardware.service`. Pacman removes
 the installed binaries, plugin files, unit, and hardware rules. It retains
 the hardware profiles and LCD media in `/var/lib/cooler`, the system account

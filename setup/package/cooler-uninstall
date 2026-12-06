@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+[[ $EUID -ne 0 ]] || { echo 'Run the Cooler uninstaller as your desktop user.' >&2; exit 1; }
+sudo -v
+/usr/bin/cooler-bar remove
+sudo systemctl disable --now cooler-hardware.service
+sudo pacman -R --noconfirm -- cooler

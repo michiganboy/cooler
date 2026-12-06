@@ -125,7 +125,6 @@
   "%1 · Open GIPHY on LCD": "%1 · Open GIPHY on LCD",
   "Search GIPHY": "Search GIPHY",
   "Search": "Search",
-  "API key": "API key",
   "Enter a GIPHY API key to enable search.": "Enter a GIPHY API key to enable search.",
   "GIPHY API key": "GIPHY API key",
   "Get a key": "Get a key",
@@ -181,5 +180,14 @@
   "Sapphire blue": "Sapphire blue",
   "External lighting control": "External lighting control",
   "Could not update the GPU lighting.": "Could not update the GPU lighting.",
-  "Applies to %1 of %2 selected lighting channels.": "Applies to %1 of %2 selected lighting channels."
+  "Applies to %1 of %2 selected lighting channels.": "Applies to %1 of %2 selected lighting channels.",
+  "Settings": "Settings",
+  "Open Settings": "Open Settings",
+  "A GIPHY API key is saved.": "A GIPHY API key is saved.",
+  "Uninstall Cooler": "Uninstall Cooler",
+  "Uninstall": "Uninstall",
+  "This removes the app and widget. Saved profiles and media are kept.": "This removes the app and widget. Saved profiles and media are kept.",
+  "This removes the app, widget, hardware service, and saved Cooler data.": "This removes the app, widget, hardware service, and saved Cooler data.",
+  "Could not open the uninstaller.": "Could not open the uninstaller.",
+  "%1 · Open Settings": "%1 · Open Settings"
 }
