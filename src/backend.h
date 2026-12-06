@@ -65,7 +65,7 @@ public:
     QVariantMap lcdDesign() const { return m_lcdDesign; }
     static QStringList lcdAgentCommand(const QString &agent);
     static QVariantMap parseLcdDesign(const QByteArray &data);
-    Q_INVOKABLE void generateLcd(const QString &kind, const QString &prompt);
+    Q_INVOKABLE void generateLcd(const QString &kind, const QString &prompt, const QString &themePalette = {});
     Q_INVOKABLE void cancelLcdGeneration();
     Q_INVOKABLE void applyLcdDesign(int channel);
     Q_INVOKABLE void chooseLcdImage();

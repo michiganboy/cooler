@@ -181,6 +181,21 @@ QVariantMap Theme::colors() const {
     return colors;
 }
 
+QString Theme::generationPalette() const {
+    if (m_colors.isEmpty())
+        return {};
+    static const QStringList keys{"background", "foreground", "accent", "dark_background", "lighter_background",
+                                  "muted", "red", "green", "yellow", "blue", "magenta", "cyan"};
+    QStringList palette;
+    for (const auto &key : keys) {
+        const auto value = m_colors.value(key);
+        if (value.isValid())
+            palette << key + " " + value.name();
+    }
+    return (m_name.isEmpty() ? QString("Custom Omarchy theme") : m_name)
+        + (m_light ? " (light). " : " (dark). ") + palette.join(", ");
+}
+
 // Black or white, whichever reads on the accent (WCAG relative luminance).
 QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");
@@ -198,7 +213,7 @@ void Theme::reload() {
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
-                           m_directory + "/theme", m_directory + "/theme/colors.toml"};
+                           m_directory + "/theme", m_directory + "/theme/colors.toml", m_directory + "/theme.name"};
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))
@@ -206,8 +221,16 @@ void Theme::reload() {
 
     const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
     const bool light = palette.colors.isEmpty() ? false : palette.light;
-    if (palette.colors != m_colors || light != m_light) {
+    QFile themeName(m_directory + "/theme.name");
+    QString name;
+    if (themeName.open(QIODevice::ReadOnly)) {
+        name = QString::fromUtf8(themeName.read(96)).simplified();
+        name.replace(QRegularExpression("[^\\p{L}\\p{N}_ -]"), "");
+        name.replace('-', ' ');
+    }
+    if (palette.colors != m_colors || light != m_light || name != m_name) {
         m_colors = palette.colors;
+        m_name = name;
         m_light = light;
         emit changed();
     }

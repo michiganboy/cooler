@@ -201,6 +201,9 @@ private slots:
             "sleep 0.2\ncase \"$*\" in\n"
             "  *MissingImage*) exit 0 ;;\n"
             "  *QuotaImage*) printf '%s' 'Image generation usage limit reached' ;;\n"
+            "  *'A blue GPU gauge'*) case \"$*\" in *'fixture matte'*'accent #123456'*)"
+            " printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#123456\",\"end\":\"#45aaff\"}' ;;"
+            " *) exit 1 ;; esac ;;\n"
             "  *'$imagegen'*lcd.png*) mkdir -p \"$HOME/.codex/generated_images/job\"; printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > \"$HOME/.codex/generated_images/job/result.png\" ;;\n"
             "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
             "esac\n"));
@@ -212,6 +215,9 @@ private slots:
         qputenv("PATH", QFile::encodeName(fixtures.path()) + ':' + originalPath);
 
         Backend backend(QUrl(), nullptr, fixtures.filePath("saved"));
+        QVERIFY(QDir(fixtures.path()).mkdir("theme"));
+        QVERIFY(write(fixtures.filePath("theme.name"), "fixture-matte\n"));
+        QVERIFY(write(fixtures.filePath("theme/colors.toml"), "accent = \"#123456\"\n"));
         Theme theme(fixtures.path());
         Translator translator(fixtures.filePath("language"));
         QQmlApplicationEngine engine;
@@ -235,7 +241,7 @@ private slots:
         auto *progress = item(window->contentItem(), "aiGenerationStatus");
         QVERIFY(picker && prompt && generate && progress);
         QVERIFY(picker->setProperty("currentIndex", 1));
-        QVERIFY(prompt->setProperty("text", "A blue GPU gauge"));
+        QVERIFY(prompt->setProperty("text", "A blue GPU gauge matching my Omarchy theme"));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           generate->mapToScene(generate->boundingRect().center()).toPoint());
         QCOMPARE(backend.status(), QString("aiGenerating"));
@@ -244,6 +250,7 @@ private slots:
         QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(backend.status(), QString("aiReady"));
         QCOMPARE(backend.lcdDesign().value("sensor").toInt(), 1);
+        QCOMPARE(backend.lcdDesign().value("start").toString(), QString("#123456"));
 
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("opened").toBool());
@@ -746,12 +753,19 @@ private slots:
                                                          "foreground = '#202020'\n"
                                                          "color1 = \"#aa0000\"\n"));
 
+        QVERIFY(write(dir.filePath("theme.name"), "sample-matte\n"));
         Theme theme(dir.path());
         QCOMPARE(theme.accent(), QColor("#112233"));
         QCOMPARE(theme.accentForeground(), QColor("white"));
         QCOMPARE(theme.background(), QColor("#fafafa"));
         QCOMPARE(theme.foreground(), QColor("#202020"));
         QCOMPARE(theme.colors().value("red").value<QColor>(), QColor("#aa0000"));
+        const auto palette = theme.generationPalette();
+        QVERIFY(palette.startsWith("sample matte (light)."));
+        QVERIFY(palette.contains("background #fafafa"));
+        QVERIFY(palette.contains("accent #112233"));
+        QVERIFY(write(dir.filePath("theme.name"), "another-theme\n"));
+        QTRY_VERIFY(theme.generationPalette().startsWith("another theme (light)."));
         QVERIFY(theme.light());
     }
 

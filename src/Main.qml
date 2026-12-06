@@ -1398,6 +1398,13 @@ ApplicationWindow {
                 maximumLength: 2000
                 onAccepted: if (generateLcdAction.enabled) generateLcdAction.clicked()
             }
+            CheckBox {
+                id: matchAgentTheme
+                text: qsTr("Match Omarchy theme")
+                visible: theme.generationPalette.length > 0
+                enabled: !aiDialog.generating
+                checked: /omarchy|(?:current|selected|desktop)\s+theme/i.test(aiPrompt.text)
+            }
             ProgressBar {
                 Layout.fillWidth: true
                 visible: aiDialog.generating
@@ -1428,7 +1435,8 @@ ApplicationWindow {
                     text: qsTr("Generate")
                     primary: true
                     enabled: aiPrompt.text.trim().length > 0 && !backend.busy
-                    onClicked: backend.generateLcd(aiKind.currentValue, aiPrompt.text)
+                    onClicked: backend.generateLcd(aiKind.currentValue, aiPrompt.text,
+                        matchAgentTheme.checked ? theme.generationPalette : "")
                 }
             }
         }

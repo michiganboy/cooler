@@ -115,10 +115,17 @@ QVariantMap Backend::parseLcdDesign(const QByteArray &data) {
     return result;
 }
 
-void Backend::generateLcd(const QString &kind, const QString &prompt) {
+void Backend::generateLcd(const QString &kind, const QString &prompt, const QString &themePalette) {
     if (m_busy || prompt.trimmed().isEmpty() || prompt.size() > 2000
         || (kind != "image" && kind != "dashboard"))
         return;
+    auto request = prompt.trimmed();
+    if (!themePalette.isEmpty()) {
+        request += "\n\nActive Omarchy theme and measured palette: " + themePalette.left(640)
+            + "\nUse these colors as the visual direction. Make the background dominant and the accent deliberate. "
+              "Keep any subject requested above. If the request names only the theme and gives no subject, "
+              "create an abstract composition from its palette without inventing a landscape or other subject.";
+    }
     startChange("aiGenerating");
     m_lcdAgentCancelled = false;
     auto *process = m_lcdAgent = new QProcess(this);
@@ -127,14 +134,14 @@ void Backend::generateLcd(const QString &kind, const QString &prompt) {
         if (error == QProcess::FailedToStart)
             completeLcdGeneration("aiNoAgent");
     });
-    connect(process, &QProcess::finished, this, [this, process, kind, prompt](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, process, kind, request](int code, QProcess::ExitStatus exit) {
         const auto agent = QString::fromUtf8(process->readAllStandardOutput()).trimmed();
         if (m_lcdAgentCancelled || exit != QProcess::NormalExit || code != 0 || agent.isEmpty()) {
             completeLcdGeneration("aiNoAgent");
         } else {
             process->deleteLater();
             m_lcdAgent = nullptr;
-            resolveLcdAccount(agent, kind, prompt);
+            resolveLcdAccount(agent, kind, request);
         }
     });
     QTimer::singleShot(5000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
