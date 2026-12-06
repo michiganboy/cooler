@@ -695,6 +695,19 @@ private slots:
 
             QVERIFY(window->setProperty("lcdOverlayChoice", 6));
             QCOMPARE(preview->property("readings").toList().size(), 2);
+            auto *content = item(window->contentItem(), "mainContent");
+            QVERIFY(content);
+            QTRY_VERIFY2(content->property("contentHeight").toReal() <= content->height() + 1,
+                         qPrintable(QString("LCD content %1 exceeds viewport %2 at %3×%4")
+                             .arg(content->property("contentHeight").toReal()).arg(content->height())
+                             .arg(window->width()).arg(window->height())));
+            const QSize standardSize = window->size();
+            window->resize(window->minimumWidth(), window->minimumHeight());
+            QTRY_VERIFY2(content->property("contentHeight").toReal() <= content->height() + 1,
+                         qPrintable(QString("LCD content %1 exceeds viewport %2 at %3×%4")
+                             .arg(content->property("contentHeight").toReal()).arg(content->height())
+                             .arg(window->width()).arg(window->height())));
+            window->resize(standardSize);
             auto *position = item(window->contentItem(), "lcdOverlayPosition");
             QVERIFY(position && position->isVisible());
             QVERIFY(position->setProperty("value", 82));

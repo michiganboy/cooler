@@ -298,9 +298,12 @@ ApplicationWindow {
     component LcdAction: Action {
         id: lcdAction
         property bool primary: false
+        readonly property bool labelTruncated: lcdActionLabel.truncated
         contentItem: Label {
+            id: lcdActionLabel
             text: lcdAction.text
             textFormat: Text.PlainText
+            elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             color: !lcdAction.enabled ? win.mutedColor : lcdAction.primary ? theme.accentForeground : theme.accent
@@ -315,6 +318,18 @@ ApplicationWindow {
             border.color: lcdAction.enabled ? theme.accent : win.lineColor
             opacity: lcdAction.down ? 0.8 : 1
         }
+    }
+    component CompactLcdAction: LcdAction {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 0
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 34
+        topInset: 0
+        bottomInset: 0
+        leftPadding: 6
+        rightPadding: 6
+        ToolTip.visible: hovered && labelTruncated
+        ToolTip.text: text
     }
     component Heading: Label {
         font.bold: true
@@ -643,6 +658,7 @@ ApplicationWindow {
 
         ScrollView {
             id: content
+            objectName: "mainContent"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: availableWidth
@@ -655,7 +671,9 @@ ApplicationWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.margins: 26
-                    spacing: 14
+                    Layout.topMargin: win.section === 2 ? 18 : 26
+                    Layout.bottomMargin: win.section === 2 ? 14 : 26
+                    spacing: win.section === 2 ? 10 : 14
 
                     Heading {
                         font.pixelSize: 30
@@ -1213,8 +1231,13 @@ ApplicationWindow {
                                         id: lcdPreview
                                         objectName: "lcdPreview"
                                         Layout.alignment: Qt.AlignHCenter
-                                        Layout.preferredWidth: 244
-                                        Layout.preferredHeight: 244
+                                        readonly property int panelSize: Math.min(244, Math.floor(lcdPanel.width * 0.44))
+                                        Layout.preferredWidth: panelSize
+                                        Layout.preferredHeight: panelSize
+                                        HoverHandler { id: previewHover }
+                                        ToolTip.visible: editable && previewHover.hovered
+                                        ToolTip.delay: 850
+                                        ToolTip.text: qsTr("Drag to move. Scroll on the preview to zoom.")
                                         media: win.editingLcdImage ? backend.lcdMedia
                                             : win.lcdShowsImage ? win.lcd.lcdImage || "" : ""
                                         animated: win.editingLcdImage ? backend.lcdMediaAnimated : !!win.lcd.lcdImageAnimated
@@ -1275,45 +1298,41 @@ ApplicationWindow {
                                     }
                                     ColumnLayout {
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
                                         Layout.alignment: Qt.AlignVCenter
-                                        spacing: 8
-                                        ColumnLayout {
+                                        spacing: 5
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            spacing: 8
+                                            columns: 2
+                                            rowSpacing: 6
+                                            columnSpacing: 6
                                             enabled: win.lcdIndex >= 0 && !backend.busy
-                                            LcdAction {
-                                                Layout.fillWidth: true
+                                            CompactLcdAction {
                                                 text: qsTr("Choose image")
                                                 onClicked: backend.chooseLcdImage()
                                             }
-                                            LcdAction {
-                                                Layout.fillWidth: true
+                                            CompactLcdAction {
                                                 text: qsTr("Add GIPHY GIF")
                                                 onClicked: giphyDialog.open()
                                             }
-                                            LcdAction {
-                                                Layout.fillWidth: true
+                                            CompactLcdAction {
                                                 text: qsTr("Generate with AI")
                                                 onClicked: aiDialog.open()
                                             }
-                                            RowLayout {
-                                                Layout.fillWidth: true
-                                                LcdAction {
-                                                    Layout.fillWidth: true
-                                                    objectName: "openSavedGifs"
-                                                    text: qsTr("Saved GIFs")
-                                                    onClicked: {
-                                                        savedGifsDialog.saving = false
-                                                        savedGifsDialog.open()
-                                                    }
+                                            CompactLcdAction {
+                                                objectName: "openSavedGifs"
+                                                text: qsTr("Saved GIFs")
+                                                onClicked: {
+                                                    savedGifsDialog.saving = false
+                                                    savedGifsDialog.open()
                                                 }
-                                                LcdAction {
-                                                    visible: win.editingLcdImage && backend.lcdMediaAnimated
-                                                    text: qsTr("Save GIF")
-                                                    onClicked: {
-                                                        savedGifsDialog.saving = true
-                                                        savedGifsDialog.open()
-                                                    }
+                                            }
+                                            CompactLcdAction {
+                                                visible: win.editingLcdImage && backend.lcdMediaAnimated
+                                                text: qsTr("Save GIF")
+                                                onClicked: {
+                                                    savedGifsDialog.saving = true
+                                                    savedGifsDialog.open()
                                                 }
                                             }
                                         }
@@ -1324,6 +1343,8 @@ ApplicationWindow {
                                             Picker {
                                                 id: lcdOverlayPicker
                                                 objectName: "lcdOverlayPicker"
+                                                Layout.minimumWidth: 0
+                                                Layout.preferredHeight: 40
                                                 textRole: "name"
                                                 model: win.lcdOverlayModes
                                                 currentIndex: model.findIndex(option => option.id === win.lcdOverlay)
@@ -1370,20 +1391,16 @@ ApplicationWindow {
                                                 value: lcdPreview.zoom
                                                 onMoved: lcdPreview.changeZoom(value)
                                             }
-                                        }
-                                        LcdAction {
-                                            visible: win.editingLcdImage
-                                            Layout.alignment: Qt.AlignRight
-                                            text: qsTr("Reset framing")
-                                            onClicked: lcdPreview.resetFraming()
+                                            ToolButton {
+                                                text: "↺"
+                                                font.pixelSize: 21
+                                                Accessible.name: qsTr("Reset framing")
+                                                ToolTip.visible: hovered
+                                                ToolTip.text: qsTr("Reset framing")
+                                                onClicked: lcdPreview.resetFraming()
+                                            }
                                         }
 
-                                        Caption {
-                                            Layout.fillWidth: true
-                                            wrapMode: Text.Wrap
-                                            visible: win.editingLcdImage
-                                            text: qsTr("Drag to move. Scroll on the preview to zoom.")
-                                        }
                                     }
                                 }
                             }
