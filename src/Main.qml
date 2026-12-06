@@ -758,14 +758,13 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         wrapMode: Text.Wrap
                         textFormat: Text.PlainText
-                        color: backend.status === "applied" ? theme.accent : win.mutedColor
+                        color: win.mutedColor
                         text: {
                             switch (backend.status) {
                             case "checking": return qsTr("Connecting to the cooler hardware service…")
                             case "offline": return qsTr("The hardware service is offline. CPU temperature comes from the system sensor.")
                             case "empty": return qsTr("The hardware service found no controllable iCUE LINK channels.")
                             case "applying": return qsTr("Applying setting…")
-                            case "applied": return qsTr("Setting applied.")
                             case "partial": return qsTr("Some channels updated. Apply again to retry.")
                             case "gpuLightingFailed": return qsTr("Could not update the GPU lighting.")
                             case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
