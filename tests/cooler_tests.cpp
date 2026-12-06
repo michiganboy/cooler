@@ -172,7 +172,7 @@ class CoolerTests : public QObject {
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
 
-    void lightingTargetsFansAndHubs() {
+    void lightingTargetsAllChannelsAndHubs() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         QList<QPair<QByteArray, QJsonObject>> writes;
@@ -221,10 +221,10 @@ private slots:
         Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())));
         backend.refresh();
         QTRY_COMPARE(backend.channels().size(), 3);
-        QCOMPARE(backend.lightingEffects("fans"), QStringList({"static", "wave"}));
+        QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave"}));
         QVERIFY(backend.lightingEffects("HubTwo/1").contains("liquid-temperature"));
 
-        backend.lighting("fans", "wave", {});
+        backend.lighting("all", "wave", {});
         QTRY_VERIFY(!backend.busy());
         QCOMPARE(backend.status(), "applied");
         QCOMPARE(writes.size(), 2);
@@ -232,7 +232,7 @@ private slots:
         QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubOne");
         QCOMPARE(writes.at(0).second.value("channelIds").toArray(), QJsonArray({1}));
         QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
-        QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({2}));
+        QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({1, 2}));
 
         writes.clear();
         QVERIFY(backend.lightingEffects("hub/HubTwo").contains("liquid-temperature"));
@@ -255,19 +255,22 @@ private slots:
         QCOMPARE(writes.at(1).second.value("channelId").toInt(), 2);
 
         writes.clear();
-        backend.lighting("fans", "static", "#017fdd");
+        backend.lighting("all", "static", "#017fdd");
         QTRY_VERIFY(!backend.busy());
         QCOMPARE(backend.status(), "applied");
-        QCOMPARE(writes.size(), 3);
+        QCOMPARE(writes.size(), 4);
         const QJsonObject expectedColor{{"red", 1}, {"green", 127}, {"blue", 221}};
-        QCOMPARE(writes.at(0).first, "/api/color/setOverride");
-        QCOMPARE(writes.at(0).second.value("startColor").toObject(), expectedColor);
-        QCOMPARE(writes.at(1).first, "/api/color/setOverride");
-        QCOMPARE(writes.at(1).second.value("channelId").toInt(), 2);
-        QCOMPARE(writes.at(1).second.value("startColor").toObject(), expectedColor);
-        QCOMPARE(writes.at(2).first, "/api/color");
-        QCOMPARE(writes.at(2).second.value("profile").toString(), "static");
+        for (int i = 0; i < 3; ++i) {
+            QCOMPARE(writes.at(i).first, "/api/color/setOverride");
+            QCOMPARE(writes.at(i).second.value("startColor").toObject(), expectedColor);
+        }
+        QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubOne");
+        QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(1).second.value("channelId").toInt(), 1);
         QCOMPARE(writes.at(2).second.value("channelId").toInt(), 2);
+        QCOMPARE(writes.at(3).first, "/api/color");
+        QCOMPARE(writes.at(3).second.value("profile").toString(), "static");
+        QCOMPARE(writes.at(3).second.value("channelId").toInt(), 2);
 
         QTemporaryDir dir;
         Theme theme(dir.path());
@@ -287,7 +290,7 @@ private slots:
         QVERIFY(targetPicker);
         QTRY_COMPARE(targetPicker->property("count").toInt(), 6);
         const QStringList expectedTargets{
-            "All fans", "Hub 1 · All lighting", "Hub 1 · Channel 1 · ",
+            "All lighting", "Hub 1 · All lighting", "Hub 1 · Channel 1 · ",
             "Hub 2 · All lighting", "Hub 2 · Channel 1 · ", "Hub 2 · Channel 2 · "
         };
         for (int index = 0; index < expectedTargets.size(); ++index) {

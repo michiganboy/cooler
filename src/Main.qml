@@ -25,16 +25,15 @@ ApplicationWindow {
     property int section: 0
     property string fanKey: ""
     property string lcdKey: ""
-    property string lightingTarget: "fans"
+    property string lightingTarget: "all"
     property string effectId: "static"
     property color draftColor: "#ffffff"
     readonly property var channels: backend.channels
     readonly property var fans: channels.filter(channel => channel.fan)
     readonly property var displays: channels.filter(channel => channel.lcd)
     readonly property var lightingChannels: channels.filter(channel => channel.rgb)
-    readonly property var lightingFans: lightingChannels.filter(channel => channel.fan)
     readonly property var lightingGroups: {
-        const entries = [{ key: "fans", name: qsTr("All fans"), kind: "group" }]
+        const entries = [{ key: "all", name: qsTr("All lighting"), kind: "group" }]
         const hubs = new Map()
         for (const channel of lightingChannels) {
             if (!hubs.has(channel.device))
@@ -109,7 +108,7 @@ ApplicationWindow {
 
     function selectTarget(key) {
         lightingTarget = key
-        const selected = key === "fans" ? lightingFans
+        const selected = key === "all" ? lightingChannels
             : lightingChannels.filter(channel => channel.key === key || "hub/" + channel.device === key)
         const first = selected[0]
         const sharedEffect = first && selected.every(channel => channel.effect === first.effect)
@@ -138,9 +137,9 @@ ApplicationWindow {
     Connections {
         target: backend
         function onChanged() {
-            if (!lightingTargetPicker.initialized && win.lightingFans.length > 0) {
+            if (!lightingTargetPicker.initialized && win.lightingChannels.length > 0) {
                 lightingTargetPicker.initialized = true
-                win.selectTarget("fans")
+                win.selectTarget("all")
             }
         }
     }
