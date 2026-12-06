@@ -54,15 +54,26 @@ ApplicationWindow {
         ? (lcdDraftMode === 100 && backend.lcdDesign.start ? backend.lcdDesign : lcd.lcdArc || ({})) : ({})
     readonly property real gaugeTemperature: lcdGauge.sensor === 0 ? backend.cpu
         : lcdGauge.sensor === 1 ? (lcd.gpuTemperature ?? -1) : (lcd.temperature ?? -1)
-    readonly property bool editingLcdImage: lcdMode === 10 && backend.lcdMediaSize.width > 0
+    readonly property bool lcdShowsImage: lcdMode === 10 || lcdMode === 102
+    readonly property bool editingLcdImage: lcdShowsImage && backend.lcdMediaSize.width > 0
+    readonly property bool hasOverlayImage: lcdShowsImage && (editingLcdImage
+        ? !backend.lcdMediaAnimated : !!lcd.lcdImage && lcd.lcdImage.toString().length > 0 && !lcd.lcdImageAnimated)
+    property int lcdOverlayChoice: -2
+    readonly property int lcdOverlay: lcdOverlayChoice === -2 ? (lcd.lcdOverlay ?? -1) : lcdOverlayChoice
+    readonly property var lcdOverlayModes: [{ id: -1, name: qsTr("No overlay") }].concat(
+        lcdModes.filter(mode => [0, 1, 2, 3, 4, 6, 9].includes(mode.id)))
     readonly property var lcdModes: [
         { id: 0, name: qsTr("Coolant temperature") }, { id: 1, name: qsTr("Pump speed") },
         { id: 2, name: qsTr("CPU temperature") }, { id: 3, name: qsTr("GPU temperature") },
         { id: 4, name: qsTr("Combined") }, { id: 6, name: qsTr("CPU and GPU temperature") },
         { id: 9, name: qsTr("Clock") }, { id: 10, name: qsTr("Image or GIF") },
-        { id: 100, name: qsTr("Live temperature gauge") }
+        { id: 100, name: qsTr("Live temperature gauge") },
+        { id: 102, name: qsTr("Image with readings") }
     ]
-    onLcdIndexChanged: lcdDraftMode = -1
+    onLcdIndexChanged: {
+        lcdDraftMode = -1
+        lcdOverlayChoice = -2
+    }
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
     readonly property var effectOptions: [
         { id: "static", name: qsTr("Solid color") },
@@ -209,7 +220,6 @@ ApplicationWindow {
         case "aiMissingCli": return qsTr("The selected agent’s command could not be started.")
         case "aiFailed": return qsTr("The agent stopped before finishing. Check its sign-in and available tools.")
         case "aiNoOutput": return qsTr("The agent did not return a usable result. Check that it has the tools for this output.")
-        case "aiNoGif": return qsTr("The agent did not produce an animated GIF. This requires a video or animation tool.")
         case "aiNoImage": return qsTr("The agent did not produce an image. Check that image generation is available.")
         case "aiReady": return qsTr("Preview ready. Select Apply to LCD to use it.")
         default: return ""
@@ -229,6 +239,7 @@ ApplicationWindow {
 
         function onLcdMediaChanged() {
             win.lcdDraftMode = 10
+            win.lcdOverlayChoice = -1
             lcdPreview.resetFraming()
             const framing = backend.lcdFraming
             if (framing.name) {
@@ -1143,11 +1154,13 @@ ApplicationWindow {
                                 leftInset: 0
                                 rightInset: 0
                                 enabled: win.lcdIndex >= 0 && !backend.busy
-                                    && (win.editingLcdImage || (win.lcdMode === 100 ? !!backend.lcdDesign.start && win.lcdDraftMode === 100
-                                        : lcdModePicker.currentIndex >= 0 && win.lcdMode !== 10))
+                                    && (win.lcdShowsImage ? (win.editingLcdImage || win.hasOverlayImage && win.lcdOverlayChoice !== -2)
+                                        : win.lcdMode === 100 ? !!backend.lcdDesign.start && win.lcdDraftMode === 100
+                                        : lcdModePicker.currentIndex >= 0)
                                 onClicked: {
-                                    if (win.editingLcdImage)
-                                        backend.applyLcdImage(win.lcdIndex, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY)
+                                    if (win.lcdShowsImage)
+                                        backend.applyLcdImage(win.lcdIndex, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY,
+                                            win.hasOverlayImage ? win.lcdOverlay : -1, !win.editingLcdImage)
                                     else if (win.lcdMode === 100)
                                         backend.applyLcdDesign(win.lcdIndex)
                                     else
@@ -1185,27 +1198,44 @@ ApplicationWindow {
                                         Layout.preferredWidth: 244
                                         Layout.preferredHeight: 244
                                         media: win.editingLcdImage ? backend.lcdMedia
-                                            : win.lcdMode === 10 ? win.lcd.lcdImage || "" : ""
+                                            : win.lcdShowsImage ? win.lcd.lcdImage || "" : ""
                                         animated: win.editingLcdImage ? backend.lcdMediaAnimated : !!win.lcd.lcdImageAnimated
                                         editable: win.editingLcdImage
                                         orientation: (win.lcd.lcdRotation || 0) * 90
                                         mediaRect: editable ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 480, 480)
                                         gauge: win.lcdGauge
                                         gaugeFraction: win.gaugeTemperature / (win.lcdGauge.sensor === 2 ? 60 : 100)
+                                        readings: {
+                                            if (!win.hasOverlayImage)
+                                                return []
+                                            const cpu = { label: qsTr("CPU temperature"), value: win.temperature(backend.cpu) }
+                                            const gpu = { label: qsTr("GPU temperature"), value: win.temperature(win.lcd.gpuTemperature) }
+                                            const coolant = { label: qsTr("Coolant temperature"), value: win.temperature(win.lcd.temperature) }
+                                            switch (win.lcdOverlay) {
+                                            case 0: return [coolant]
+                                            case 1: return [{ label: qsTr("Pump speed"), value: win.lcd.rpm >= 0 ? qsTr("%1 RPM").arg(win.lcd.rpm) : "—" }]
+                                            case 2: return [cpu]
+                                            case 3: return [gpu]
+                                            case 4: return [cpu, gpu, coolant]
+                                            case 6: return [cpu, gpu]
+                                            case 9: return [{ label: qsTr("Clock"), value: clock.toLocaleTimeString(Qt.locale(translator.language), Locale.ShortFormat) }]
+                                            default: return []
+                                            }
+                                        }
                                         outline: win.lineColor
                                         backing: win.panelColor
                                         property date clock: new Date()
                                         Timer {
                                             interval: 1000
                                             repeat: true
-                                            running: win.active && win.section === 2 && win.lcdMode === 9
+                                            running: win.active && win.section === 2 && (win.lcdMode === 9 || win.hasOverlayImage && win.lcdOverlay === 9)
                                             triggeredOnStart: true
                                             onTriggered: lcdPreview.clock = new Date()
                                         }
                                         readingLabel: {
                                             if (win.lcdMode === 100 && win.lcdGauge.start)
                                                 return [qsTr("CPU temperature"), qsTr("GPU temperature"), qsTr("Coolant temperature")][win.lcdGauge.sensor]
-                                            if (win.lcdMode === 10 && !win.editingLcdImage)
+                                            if (win.lcdShowsImage && !win.editingLcdImage)
                                                 return qsTr("Choose an image or GIF")
                                             const mode = win.lcdModes.find(item => item.id === win.lcdMode)
                                             return mode ? mode.name : qsTr("LCD display")
@@ -1266,6 +1296,20 @@ ApplicationWindow {
                                                         savedGifsDialog.open()
                                                     }
                                                 }
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: win.hasOverlayImage
+                                            Caption { text: qsTr("Reading overlay") }
+                                            Picker {
+                                                id: lcdOverlayPicker
+                                                objectName: "lcdOverlayPicker"
+                                                textRole: "name"
+                                                model: win.lcdOverlayModes
+                                                currentIndex: model.findIndex(option => option.id === win.lcdOverlay)
+                                                enabled: !backend.busy
+                                                onActivated: index => win.lcdOverlayChoice = model[index].id
                                             }
                                         }
                                         RowLayout {
@@ -1334,7 +1378,6 @@ ApplicationWindow {
                 valueRole: "type"
                 model: [
                     { type: "image", name: qsTr("Still image") },
-                    { type: "gif", name: qsTr("Animated GIF") },
                     { type: "dashboard", name: qsTr("Live temperature gauge") }
                 ]
             }
@@ -1342,7 +1385,7 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: aiKind.currentValue === "dashboard" ? qsTr("Your agent designs a gauge. Cooler supplies the live temperature.")
-                    : qsTr("Uses your Omarchy agent’s image or video tools.")
+                    : qsTr("Uses your Omarchy agent’s image tools.")
             }
             TextField {
                 id: aiPrompt

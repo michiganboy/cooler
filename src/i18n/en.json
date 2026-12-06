@@ -157,17 +157,17 @@
   "The agent did not return a usable result. Check that it has the tools for this output.": "The agent did not return a usable result. Check that it has the tools for this output.",
   "Generate with AI": "Generate with AI",
   "Still image": "Still image",
-  "Animated GIF": "Animated GIF",
   "Your agent designs a gauge. Cooler supplies the live temperature.": "Your agent designs a gauge. Cooler supplies the live temperature.",
-  "Uses your Omarchy agent’s image or video tools.": "Uses your Omarchy agent’s image or video tools.",
   "Describe the LCD visual": "Describe the LCD visual",
   "Generate": "Generate",
   "%1 · Generate an LCD visual": "%1 · Generate an LCD visual",
-  "Generated GIF": "Generated GIF",
   "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap is required to run an agent in Cooler.",
-  "The agent did not produce an animated GIF. This requires a video or animation tool.": "The agent did not produce an animated GIF. This requires a video or animation tool.",
   "The agent did not produce an image. Check that image generation is available.": "The agent did not produce an image. Check that image generation is available.",
   "Preview ready. Select Apply to LCD to use it.": "Preview ready. Select Apply to LCD to use it.",
   "Cancel generation": "Cancel generation",
-  "Close": "Close"
+  "Close": "Close",
+  "Uses your Omarchy agent’s image tools.": "Uses your Omarchy agent’s image tools.",
+  "Reading overlay": "Reading overlay",
+  "No overlay": "No overlay",
+  "Image with readings": "Image with readings"
 }

@@ -75,7 +75,7 @@ public:
     Q_INVOKABLE void searchGiphy(const QString &query);
     Q_INVOKABLE void giphyDeveloper();
     Q_INVOKABLE QRect lcdFrame(double zoom, double x, double y) const;
-    Q_INVOKABLE void applyLcdImage(int channel, double zoom, double x, double y);
+    Q_INVOKABLE void applyLcdImage(int channel, double zoom, double x, double y, int overlay = -1, bool appliedImage = false);
 
 signals:
     void changed();
@@ -96,7 +96,7 @@ private:
     void startChange(const QString &status = "applying");
     void sendJson(const QString &path, const QJsonObject &body,
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
-    void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
+    void uploadLcdImage(const QVariantMap &target, const QString &path, bool gif, const QList<int> &sensors,
                         const std::shared_ptr<QTemporaryDir> &staging);
     void resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt);
     void runLcdAgent(const QString &agent, const QString &kind, const QString &prompt, const QString &accountHome = {});

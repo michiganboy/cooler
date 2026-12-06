@@ -61,7 +61,7 @@ QVariantMap Backend::parseLcdDesign(const QByteArray &data) {
 
 void Backend::generateLcd(const QString &kind, const QString &prompt) {
     if (m_busy || prompt.trimmed().isEmpty() || prompt.size() > 2000
-        || (kind != "image" && kind != "gif" && kind != "dashboard"))
+        || (kind != "image" && kind != "dashboard"))
         return;
     startChange("aiGenerating");
     m_lcdAgentCancelled = false;
@@ -142,19 +142,13 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         return;
     }
     const bool dashboard = kind == "dashboard";
-    const bool gif = kind == "gif";
-    const auto filename = gif ? QString("lcd.gif") : QString("lcd.png");
+    const auto filename = QStringLiteral("lcd.png");
     QString task;
     if (dashboard) {
         task = "Design a live temperature gauge. Return only a JSON object with exactly these "
                "keys: sensor (one of cpu, gpu, coolant), background, track, start, end. "
                "The four colors must be strings in #RRGGBB format. Ensure white text is readable against the background. "
                "Do not invent readings. The app supplies them.";
-    } else if (gif) {
-        task = "Use an available generative video or animation tool to create a fully animated GIF from the request. "
-               "Save the looping GIF as lcd.gif, at most 480 by 480 pixels and 16 MiB. "
-               "You may convert your generated clip to GIF with ffmpeg. If video generation is unavailable, stop "
-               "without creating a file. Do not substitute a still image or a slideshow.";
     } else {
         task = "Use an available image generation tool to create a square image and save it as lcd.png, "
                "at most 4096 by 4096 pixels and 16 MiB. Compose it for a circular display. "
@@ -179,7 +173,7 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         if (error == QProcess::FailedToStart)
             completeLcdGeneration("aiMissingCli");
     });
-    connect(process, &QProcess::finished, this, [this, scratch, filename, dashboard, gif, process, outputText](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, scratch, filename, dashboard, process, outputText](int code, QProcess::ExitStatus exit) {
         if (m_lcdAgentCancelled || code != 0 || exit != QProcess::NormalExit) {
             completeLcdGeneration("aiFailed");
             return;
@@ -199,21 +193,21 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         } else {
             const QFileInfo output(scratch->filePath(filename));
             if (!output.isFile() || output.isSymLink() || output.size() > 16 * 1024 * 1024) {
-                completeLcdGeneration(gif ? "aiNoGif" : "aiNoImage");
+                completeLcdGeneration("aiNoImage");
                 return;
             }
             QImageReader reader(output.absoluteFilePath());
             reader.setDecideFormatFromContent(true);
-            if (gif ? reader.format() != "gif" || reader.imageCount() < 2 : reader.format() != "png") {
-                completeLcdGeneration(gif ? "aiNoGif" : "aiNoImage");
+            if (reader.format() != "png") {
+                completeLcdGeneration("aiNoImage");
                 return;
             }
             if (!m_generatedMedia)
                 m_generatedMedia = std::make_unique<QTemporaryDir>();
-            const auto path = m_generatedMedia->filePath(QUuid::createUuid().toString(QUuid::Id128) + (gif ? ".gif" : ".png"));
+            const auto path = m_generatedMedia->filePath(QUuid::createUuid().toString(QUuid::Id128) + ".png");
             const auto previous = m_lcdMedia.toLocalFile();
             if (!m_generatedMedia->isValid() || !QFile::copy(output.absoluteFilePath(), path)
-                || !stageLcdMedia(QUrl::fromLocalFile(path), gif, gif ? tr("Generated GIF") : QString())) {
+                || !stageLcdMedia(QUrl::fromLocalFile(path))) {
                 if (m_generatedMedia->isValid())
                     QFile::remove(path);
                 completeLcdGeneration("aiNoOutput");

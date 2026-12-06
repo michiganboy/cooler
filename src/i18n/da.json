@@ -154,17 +154,17 @@
   "The agent did not return a usable result. Check that it has the tools for this output.": "Agenten returnerede intet brugbart resultat. Tjek, at den har de nødvendige værktøjer.",
   "Generate with AI": "Generér med AI",
   "Still image": "Stillbillede",
-  "Animated GIF": "Animeret GIF",
   "Your agent designs a gauge. Cooler supplies the live temperature.": "Din agent designer måleren. Cooler leverer den aktuelle temperatur.",
-  "Uses your Omarchy agent’s image or video tools.": "Bruger din Omarchy-agents billed- eller videoværktøjer.",
   "Describe the LCD visual": "Beskriv motivet til LCD-skærmen",
   "Generate": "Generér",
   "%1 · Generate an LCD visual": "%1 · Generér et LCD-motiv",
-  "Generated GIF": "Genereret GIF",
   "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap kræves for at køre en agent i Cooler.",
-  "The agent did not produce an animated GIF. This requires a video or animation tool.": "Agenten lavede ingen animeret GIF. Det kræver et video- eller animationsværktøj.",
   "The agent did not produce an image. Check that image generation is available.": "Agenten lavede intet billede. Tjek, om billedgenerering er tilgængelig.",
   "Preview ready. Select Apply to LCD to use it.": "Forhåndsvisningen er klar. Vælg Anvend på LCD for at bruge den.",
   "Cancel generation": "Annuller generering",
-  "Close": "Luk"
+  "Close": "Luk",
+  "Uses your Omarchy agent’s image tools.": "Bruger din Omarchy-agents billedværktøjer.",
+  "Reading overlay": "Visning af målinger",
+  "No overlay": "Ingen målinger",
+  "Image with readings": "Billede med målinger"
 }

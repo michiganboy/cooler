@@ -14,6 +14,7 @@ Item {
     required property color outline
     required property color backing
     readonly property bool showingImage: media.toString().length > 0
+    property var readings: []
     property var gauge: ({})
     property real gaugeFraction: 0
     property int orientation: 0
@@ -53,6 +54,34 @@ Item {
                 width: root.mediaRect.width * sourceFrame.width / 480
                 height: root.mediaRect.height * sourceFrame.height / 480
                 sourceComponent: root.animated ? animatedMedia : stillMedia
+            }
+
+            Repeater {
+                model: root.showingImage ? root.readings : []
+                delegate: Item {
+                    required property var modelData
+                    required property int index
+                    width: sourceFrame.width
+                    height: 125 * sourceFrame.height / 480
+                    y: (240 - root.readings.length * 62.5 + 60 + index * 125) * sourceFrame.height / 480
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: heading.top
+                        text: parent.modelData.value
+                        font.pixelSize: 68 * sourceFrame.height / 480
+                        textFormat: Text.PlainText
+                        color: "white"
+                    }
+                    Label {
+                        id: heading
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: 28 * sourceFrame.height / 480
+                        text: parent.modelData.label.toUpperCase()
+                        font.pixelSize: 30 * sourceFrame.height / 480
+                        textFormat: Text.PlainText
+                        color: "white"
+                    }
+                }
             }
 
             Canvas {

@@ -139,6 +139,12 @@ void Backend::refresh() {
 }
 
 namespace {
+constexpr int lcdImageMode = 10;
+constexpr int lcdOverlayMode = 102;
+const QMap<int, QList<int>> lcdOverlaySensors{
+    {0, {2}}, {1, {5}}, {2, {0}}, {3, {1}}, {4, {0, 1, 2}}, {6, {0, 1}}, {9, {21}}
+};
+
 QUrl appliedLcdImage(const QDir &directory, const QString &name) {
     static const QRegularExpression validName("^[A-Za-z0-9_-]+$");
     if (!validName.match(name).hasMatch())
@@ -172,6 +178,18 @@ void Backend::loadChannels(const QJsonObject &devices) {
             arc = parseLcdDesign(QJsonDocument(design).toJson(QJsonDocument::Compact));
         }
     }
+    QJsonObject overlayProfile;
+    QFile overlayFile(QDir(m_lcdImageDirectory).filePath("../animation.json"));
+    if (overlayFile.open(QIODevice::ReadOnly))
+        overlayProfile = QJsonDocument::fromJson(overlayFile.read(8192)).object();
+    QList<int> enabledSensors;
+    const auto overlaySensors = overlayProfile.value("sensors").toObject();
+    for (const auto &entry : overlaySensors) {
+        const auto sensor = entry.toObject();
+        if (sensor.value("enabled").toBool())
+            enabledSensors.append(sensor.value("sensor").toInt(-1));
+    }
+    const int overlayMode = lcdOverlaySensors.key(enabledSensors, -1);
     static const QRegularExpression serialPattern("^[a-zA-Z0-9]{1,64}$");
     int hubNumber = 0;
     for (auto hub = devices.begin(); hub != devices.end(); ++hub) {
@@ -216,8 +234,10 @@ void Backend::loadChannels(const QJsonObject &devices) {
             const auto deviceProfile = hubData.value("DeviceProfile").toObject();
             const auto channelKey = QString::number(id);
             const auto lcdMode = deviceProfile.value("LCDModes").toObject().value(channelKey).toInt(-1);
-            const auto imageName = deviceProfile.value("LCDImages").toObject().value(channelKey).toString();
-            const auto lcdImage = lcd && lcdMode == 10 ? appliedLcdImage(QDir(m_lcdImageDirectory), imageName) : QUrl();
+            const auto imageName = lcdMode == lcdOverlayMode ? overlayProfile.value("background").toString()
+                : deviceProfile.value("LCDImages").toObject().value(channelKey).toString();
+            const auto lcdImage = lcd && (lcdMode == lcdImageMode || lcdMode == lcdOverlayMode)
+                ? appliedLcdImage(QDir(m_lcdImageDirectory), imageName) : QUrl();
             const auto gpuTemperature = hubData.value("GpuTemp").toDouble(-1);
             const auto override = deviceProfile.value("RGBOverride").toObject().value(channelKey)
                 .toObject().value("0").toObject();
@@ -231,7 +251,8 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
                 {"lcdMode", lcdMode}, {"lcdImage", lcdImage}, {"lcdArc", arc},
-                {"lcdImageAnimated", lcdImage.path().endsWith(".gif", Qt::CaseInsensitive)},
+                {"lcdImageAnimated", lcdMode == lcdImageMode && lcdImage.path().endsWith(".gif", Qt::CaseInsensitive)},
+                {"lcdOverlay", lcdMode == lcdOverlayMode ? overlayMode : -1},
                 {"lcdRotation", deviceProfile.value("LCDRotations").toObject().value(channelKey).toInt(0)},
                 {"gpuTemperature", gpuTemperature > 0 ? gpuTemperature : -1},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},
@@ -823,11 +844,16 @@ QRect Backend::lcdFrame(double zoom, double x, double y) const {
     return fitLcdMedia(m_lcdMediaSize, zoom, x, y);
 }
 
-void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
+void Backend::applyLcdImage(int channel, double zoom, double x, double y, int overlay, bool appliedImage) {
     const auto target = m_channels.value(channel).toMap();
-    if (m_busy || !target.value("lcd").toBool() || m_lcdMedia.isEmpty())
+    if (m_busy || !target.value("lcd").toBool() || (overlay != -1 && !lcdOverlaySensors.contains(overlay)))
         return;
-    const auto frame = lcdFrame(zoom, x, y);
+    const auto source = appliedImage ? target.value("lcdImage").toUrl() : m_lcdMedia;
+    const bool animated = appliedImage ? target.value("lcdImageAnimated").toBool() : m_lcdMediaAnimated;
+    const auto sensors = lcdOverlaySensors.value(overlay);
+    if (source.isEmpty() || (animated && !sensors.isEmpty()))
+        return;
+    const auto frame = appliedImage ? QRect(0, 0, lcdPixels, lcdPixels) : lcdFrame(zoom, x, y);
     if (frame.isEmpty())
         return;
 
@@ -855,23 +881,34 @@ void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
         .arg(qMax(padX + frame.width(), cropX + lcdPixels)).arg(qMax(padY + frame.height(), cropY + lcdPixels))
         .arg(padX).arg(padY).arg(cropX).arg(cropY);
 
-    const bool animated = m_lcdMediaAnimated;
-    const auto output = staging->filePath(animated ? "frame.gif" : "frame.jpg");
-    const auto demuxer = animated ? QByteArray("gif")
-        : m_lcdMediaFormat == "jpeg" ? QByteArray("jpeg_pipe") : m_lcdMediaFormat + "_pipe";
+    // The controller's live overlay mode takes its background from the GIF catalog.
+    // A one-frame GIF carries the still artwork. The controller draws live values on it.
+    const bool gif = animated || !sensors.isEmpty();
+    const auto output = staging->filePath(gif ? "frame.gif" : "frame.jpg");
+    const auto format = appliedImage ? QImageReader::imageFormat(source.toLocalFile()) : m_lcdMediaFormat;
+    if (format.isEmpty()) {
+        m_status = "render";
+        emit changed();
+        return;
+    }
+    const auto demuxer = format == "gif" ? QByteArray("gif") : format + "_pipe";
     QStringList args{"-nostdin", "-hide_banner", "-v", "error", "-filter_threads", "1", "-filter_complex_threads", "1",
                      "-protocol_whitelist", "file,pipe", "-noautorotate", "-f", QString::fromLatin1(demuxer),
-                     "-i", m_lcdMedia.toLocalFile()};
+                     "-i", source.toLocalFile()};
     if (animated) {
         args << "-filter_complex" << ("[0:v]fps=15," + transform
             + ",split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer:bayer_scale=3[out]")
             << "-map" << "[out]" << "-loop" << "0";
+    } else if (gif) {
+        args << "-filter_complex" << ("[0:v]" + transform
+            + ",split[a][b];[a]palettegen[p];[b][p]paletteuse[out]")
+            << "-map" << "[out]" << "-frames:v" << "1";
     } else {
         args << "-vf" << transform << "-frames:v" << "1" << "-q:v" << "2";
     }
     args << output;
 
-    const auto savedName = lcdFraming().value("name").toString();
+    const auto savedName = appliedImage ? QString() : lcdFraming().value("name").toString();
     if (!savedName.isEmpty())
         saveGif(savedName, zoom, x, y);
 
@@ -885,7 +922,7 @@ void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
         process->deleteLater();
         finishChange(false);
     });
-    connect(process, &QProcess::finished, this, [this, process, target, output, animated, staging](int code, QProcess::ExitStatus exit) {
+    connect(process, &QProcess::finished, this, [this, process, target, output, gif, sensors, staging](int code, QProcess::ExitStatus exit) {
         process->deleteLater();
         const auto bytes = QFileInfo(output).size();
         if (bytes > maxUploadBytes) {
@@ -896,7 +933,7 @@ void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
         } else if (exit == QProcess::NormalExit && code == 0 && bytes > 0) {
             m_status = "applying";
             emit changed();
-            uploadLcdImage(target, output, animated, staging);
+            uploadLcdImage(target, output, gif, sensors, staging);
         } else {
             m_busy = false;
             m_change.reset();
@@ -908,9 +945,9 @@ void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
     process->start(ffmpeg, args);
 }
 
-void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
+void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, bool gif, const QList<int> &sensors,
                              const std::shared_ptr<QTemporaryDir> &staging) {
-    const QString extension = animated ? "gif" : "jpg";
+    const QString extension = gif ? "gif" : "jpg";
     auto multi = std::make_unique<QHttpMultiPart>(QHttpMultiPart::FormDataType);
     auto *file = new QFile(path, multi.get());
     if (!file->open(QIODevice::ReadOnly)) {
@@ -920,7 +957,7 @@ void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, boo
 
     const auto imageName = QString("Cooler%1").arg(QUuid::createUuid().toString(QUuid::Id128));
     QHttpPart part;
-    part.setHeader(QNetworkRequest::ContentTypeHeader, animated ? "image/gif" : "image/jpeg");
+    part.setHeader(QNetworkRequest::ContentTypeHeader, gif ? "image/gif" : "image/jpeg");
     part.setHeader(QNetworkRequest::ContentDispositionHeader,
                    QString("form-data; name=\"animationFile\"; filename=\"%1.%2\"").arg(imageName, extension));
     part.setBodyDevice(file);
@@ -932,7 +969,7 @@ void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, boo
     auto *reply = m_network.post(upload, multi.release());
     file->parent()->setParent(reply);
     bound(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, target, imageName, staging] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, target, imageName, sensors, staging] {
         const bool ok = reply->error() == QNetworkReply::NoError;
         if (response(reply).value("status").toInt() != 1 || !ok) {
             finishChange(false);
@@ -941,6 +978,27 @@ void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, boo
 
         const QJsonObject channel{{"deviceId", target.value("device").toString()},
                                   {"channelId", target.value("id").toInt()}};
+        if (!sensors.isEmpty()) {
+            const QJsonObject white{{"red", 255}, {"green", 255}, {"blue", 255}};
+            const QJsonObject transparent{{"red", 0}, {"green", 0}, {"blue", 0}, {"brightness", 0}};
+            QJsonObject sensorSlots;
+            for (int i = 0; i < 3; ++i) {
+                sensorSlots.insert(QString::number(i), QJsonObject{{"enabled", i < sensors.size()},
+                                  {"sensor", sensors.value(i)}, {"textColor", white}});
+            }
+            const QJsonObject profile{{"profileId", lcdOverlayMode}, {"backgroundImage", imageName},
+                {"margin", 60}, {"workers", 1}, {"frameDelay", 0}, {"separatorColor", transparent}, {"sensors", sensorSlots}};
+            sendJson("/api/lcd/modes", profile, [this, channel](bool configured) {
+                if (!configured) {
+                    finishChange(false);
+                    return;
+                }
+                auto mode = channel;
+                mode.insert("mode", lcdOverlayMode);
+                sendJson("/api/lcd", mode, [this](bool applied) { finishChange(applied); });
+            }, "PUT");
+            return;
+        }
         auto settings = channel;
         settings.insert("image", imageName);
         sendJson("/api/lcd/image", settings, [this, channel](bool selected) {
@@ -949,7 +1007,7 @@ void Backend::uploadLcdImage(const QVariantMap &target, const QString &path, boo
                 return;
             }
             auto mode = channel;
-            mode.insert("mode", 10);
+            mode.insert("mode", lcdImageMode);
             sendJson("/api/lcd", mode, [this](bool applied) { finishChange(applied); });
         });
     });

@@ -199,8 +199,8 @@ private slots:
         QVERIFY(write(omarchy, "#!/bin/sh\nprintf 'pi\\n'\n"));
         QVERIFY(write(pi, "#!/bin/sh\n"
             "sleep 0.2\ncase \"$*\" in\n"
-            "  *MissingAnimation*) exit 0 ;;\n"
-            "  *lcd.gif*) printf '%s' 'R0lGODlhAQABAPAAAP8AAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAKAAAACwAAAAAAQABAAACAkQBACH5BAAoAAAALAAAAAABAAEAgAAA/wAAAAICRAEAOw==' | base64 -d > lcd.gif ;;\n"
+            "  *MissingImage*) exit 0 ;;\n"
+            "  *lcd.png*) printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > lcd.png ;;\n"
             "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
             "esac\n"));
         for (const auto &binary : {omarchy, pi})
@@ -233,7 +233,7 @@ private slots:
         auto *generate = item(window->contentItem(), "generateLcdAction");
         auto *progress = item(window->contentItem(), "aiGenerationStatus");
         QVERIFY(picker && prompt && generate && progress);
-        QVERIFY(picker->setProperty("currentIndex", 2));
+        QVERIFY(picker->setProperty("currentIndex", 1));
         QVERIFY(prompt->setProperty("text", "A blue GPU gauge"));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           generate->mapToScene(generate->boundingRect().center()).toPoint());
@@ -246,20 +246,21 @@ private slots:
 
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("opened").toBool());
-        QVERIFY(picker->setProperty("currentIndex", 1));
-        QVERIFY(prompt->setProperty("text", "MissingAnimation"));
+        QVERIFY(picker->setProperty("currentIndex", 0));
+        QVERIFY(prompt->setProperty("text", "MissingImage"));
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           generate->mapToScene(generate->boundingRect().center()).toPoint());
-        QTRY_COMPARE(backend.status(), QString("aiNoGif"));
+        QTRY_COMPARE(backend.status(), QString("aiNoImage"));
         QVERIFY(dialog->property("opened").toBool());
-        QVERIFY(progress->property("text").toString().contains("did not produce an animated GIF"));
+        QVERIFY(progress->property("text").toString().contains("did not produce an image"));
         QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
 
-        backend.generateLcd("gif", "A sample animation");
+        backend.generateLcd("image", "A blue sample");
         QTRY_VERIFY(!backend.busy());
         QCOMPARE(backend.status(), QString("aiReady"));
-        QVERIFY(backend.lcdMediaAnimated());
-        QCOMPARE(backend.savedGifs().size(), 1);
+        QVERIFY(!backend.lcdMediaAnimated());
+        QVERIFY(!backend.lcdMedia().isEmpty());
+        QVERIFY(backend.savedGifs().isEmpty());
     }
 
     void framesLcdMediaAndRecognizesGiphyLinks() {
@@ -644,6 +645,25 @@ private slots:
             QCOMPARE(writes.at(0).first, QByteArray("/api/lcd/image"));
             QCOMPARE(writes.at(1).first, QByteArray("/api/lcd"));
             QCOMPARE(writes.at(1).second.value("mode").toInt(), 10);
+
+            QVERIFY(window->setProperty("lcdOverlayChoice", 6));
+            QCOMPARE(preview->property("readings").toList().size(), 2);
+            writes.clear();
+            backend.applyLcdImage(window->property("lcdIndex").toInt(), 2, 0, 0.25, 6);
+            QTRY_VERIFY(!backend.busy());
+            QCOMPARE(backend.status(), QString("applied"));
+            QCOMPARE(QImage::fromData(lcdUpload, "GIF").size(), QSize(480, 480));
+            QCOMPARE(writes.size(), 2);
+            QCOMPARE(writes.at(0).first, QByteArray("/api/lcd/modes"));
+            const auto profile = writes.at(0).second;
+            QCOMPARE(profile.value("profileId").toInt(), 102);
+            QVERIFY(!profile.value("backgroundImage").toString().isEmpty());
+            const auto sensors = profile.value("sensors").toObject();
+            QCOMPARE(sensors.value("0").toObject().value("sensor").toInt(-1), 0);
+            QCOMPARE(sensors.value("1").toObject().value("sensor").toInt(-1), 1);
+            QVERIFY(!sensors.value("2").toObject().value("enabled").toBool());
+            QCOMPARE(writes.at(1).first, QByteArray("/api/lcd"));
+            QCOMPARE(writes.at(1).second.value("mode").toInt(), 102);
         }
 
         const auto animation = dir.filePath("two-frames.gif");
@@ -957,12 +977,12 @@ private slots:
         QTRY_VERIFY(aiDialog->property("opened").toBool());
         QVERIFY(item(window->contentItem(), "aiKind"));
         auto *aiKind = item(window->contentItem(), "aiKind");
-        QCOMPARE(aiKind->property("count").toInt(), 3);
-        const QStringList captions{"Still image", "Animated GIF", "Live temperature gauge"};
-        const QStringList modes{"image", "gif", "dashboard"};
+        QCOMPARE(aiKind->property("count").toInt(), 2);
+        const QStringList captions{"Still image", "Live temperature gauge"};
+        const QStringList modes{"image", "dashboard"};
         auto *menu = aiKind->property("popup").value<QObject *>();
         QVERIFY(menu);
-        for (int index : {1, 2, 0}) {
+        for (int index : {1, 0}) {
             QTRY_VERIFY(!menu->property("visible").toBool());
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                               aiKind->mapToScene(aiKind->boundingRect().center()).toPoint());

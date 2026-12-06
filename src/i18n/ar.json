@@ -154,17 +154,17 @@
   "The agent did not return a usable result. Check that it has the tools for this output.": "لم يُرجع الوكيل نتيجة قابلة للاستخدام. تحقق من توفر الأدوات المطلوبة.",
   "Generate with AI": "أنشئ بالذكاء الاصطناعي",
   "Still image": "صورة ثابتة",
-  "Animated GIF": "صورة GIF متحركة",
   "Your agent designs a gauge. Cooler supplies the live temperature.": "يصمم وكيلك المقياس. يعرض Cooler درجة الحرارة الحالية.",
-  "Uses your Omarchy agent’s image or video tools.": "يستخدم أدوات الصور أو الفيديو لدى وكيل Omarchy.",
   "Describe the LCD visual": "صِف ما تريد عرضه على الشاشة",
   "Generate": "أنشئ",
   "%1 · Generate an LCD visual": "%1 · أنشئ محتوى للشاشة",
-  "Generated GIF": "صورة GIF مولّدة",
   "Bubblewrap is required to run an agent in Cooler.": "يلزم Bubblewrap لتشغيل وكيل داخل Cooler.",
-  "The agent did not produce an animated GIF. This requires a video or animation tool.": "لم ينتج الوكيل صورة GIF متحركة. يلزم توفر أداة فيديو أو رسوم متحركة.",
   "The agent did not produce an image. Check that image generation is available.": "لم ينتج الوكيل صورة. تحقق من توفر توليد الصور.",
   "Preview ready. Select Apply to LCD to use it.": "المعاينة جاهزة. اختر التطبيق على شاشة LCD لاستخدامها.",
   "Cancel generation": "ألغِ الإنشاء",
-  "Close": "إغلاق"
+  "Close": "إغلاق",
+  "Uses your Omarchy agent’s image tools.": "يستخدم أدوات الصور لدى وكيل Omarchy.",
+  "Reading overlay": "طبقة القراءات",
+  "No overlay": "بدون طبقة",
+  "Image with readings": "صورة مع قراءات"
 }
