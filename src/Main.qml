@@ -37,6 +37,7 @@ ApplicationWindow {
     readonly property var fanHubs: channelsByHub(fans)
     readonly property var displays: channels.filter(channel => channel.lcd)
     readonly property var lightingChannels: channels.filter(channel => channel.rgb)
+    readonly property var gpuLighting: lightingChannels.filter(channel => channel.gpu)
     readonly property var lightingGroups: groupedChannels(lightingChannels, qsTr("All lighting"), qsTr("Hub %1 · All lighting"))
     readonly property var fanGroups: groupedChannels(fans, qsTr("All fans"), qsTr("Hub %1 · All fans"))
     readonly property var selectedFans: fans.filter(channel => fanTarget === "all"
@@ -85,7 +86,10 @@ ApplicationWindow {
         { id: "static", name: qsTr("Solid color") },
         { id: "theme-accent", hardwareId: "static", name: qsTr("Theme accent") },
         { id: "off", name: qsTr("Off") },
-        { id: "rainbow", name: qsTr("Rainbow") }, { id: "pastelrainbow", name: qsTr("Pastel rainbow") },
+        { id: "rainbow", name: qsTr("Rainbow") },
+        { id: "gpu-runway", name: qsTr("Runway") }, { id: "gpu-spectrum", name: qsTr("Spectrum cycle") },
+        { id: "gpu-serial", name: qsTr("Serial") }, { id: "gpu-blue", name: qsTr("Sapphire blue") },
+        { id: "gpu-external", name: qsTr("External lighting control") }, { id: "pastelrainbow", name: qsTr("Pastel rainbow") },
         { id: "wave", name: qsTr("Wave") }, { id: "colorpulse", name: qsTr("Color pulse") },
         { id: "colorshift", name: qsTr("Color shift") }, { id: "colorwarp", name: qsTr("Color warp") },
         { id: "marquee", name: qsTr("Marquee") }, { id: "spinner", name: qsTr("Spinner") },
@@ -129,8 +133,14 @@ ApplicationWindow {
 
     function groupedChannels(channels, allLabel, hubLabel) {
         const entries = [{ key: "all", name: allLabel, kind: "group" }]
+        if (channels.some(channel => channel.gpu) && channels.some(channel => !channel.gpu))
+            entries.push({ key: "all-hubs", name: qsTr("All hubs"), kind: "group" })
         for (const members of channelsByHub(channels)) {
             const first = members[0]
+            if (first.gpu) {
+                entries.push({ key: first.key, name: first.name, kind: "group" })
+                continue
+            }
             entries.push({ key: "hub/" + first.device, name: hubLabel.arg(first.hub), kind: "group" })
             for (const channel of members) {
                 entries.push({
@@ -145,8 +155,8 @@ ApplicationWindow {
     }
 
     function showsLightingPreview(channel) {
-        return channel && channel.rgb && (lightingTarget === "all"
-            || lightingTarget === "hub/" + channel.device || lightingTarget === channel.key)
+        return channel && channel.rgb && (lightingTarget === "all" || lightingTarget === channel.key
+            || (!channel.gpu && (lightingTarget === "all-hubs" || lightingTarget === "hub/" + channel.device)))
     }
 
     function channelName(channel) {
@@ -171,8 +181,7 @@ ApplicationWindow {
 
     function selectTarget(key) {
         lightingTarget = key
-        const selected = key === "all" ? lightingChannels
-            : lightingChannels.filter(channel => channel.key === key || "hub/" + channel.device === key)
+        const selected = lightingChannels.filter(channel => showsLightingPreview(channel))
         const first = selected[0]
         const sharedEffect = first && selected.every(channel => channel.effect === first.effect)
             && supportedEffects.includes(first.effect) ? first.effect : "static"
@@ -265,9 +274,12 @@ ApplicationWindow {
         }
 
         function onChanged() {
-            if (!lightingTargetPicker.initialized && win.lightingChannels.length > 0) {
+            if (!backend.busy && !lightingTargetPicker.initialized && win.lightingChannels.length > 0) {
                 lightingTargetPicker.initialized = true
                 win.selectTarget("all")
+            } else if (!backend.busy && win.supportedEffects.length > 0
+                       && !win.supportedEffects.includes(win.hardwareEffect)) {
+                win.selectTarget(win.lightingTarget)
             }
         }
     }
@@ -513,7 +525,7 @@ ApplicationWindow {
             repeat: true
             running: monitor.visible && monitor.lightingPreview && win.visible
                 && win.visibility !== Window.Minimized && LightingPreview.isAnimated(win.hardwareEffect)
-                && win.fans.some(channel => win.showsLightingPreview(channel))
+                && win.lightingChannels.some(channel => win.showsLightingPreview(channel))
             onTriggered: monitor.previewTime += interval / 1000
         }
         Layout.fillWidth: true
@@ -521,7 +533,7 @@ ApplicationWindow {
         color: win.panelColor
         border.color: win.lineColor
         radius: theme.radius
-        visible: win.fans.length > 0
+        visible: win.fans.length > 0 || (monitor.lightingPreview && win.gpuLighting.length > 0)
 
         ColumnLayout {
             id: monitorContents
@@ -536,6 +548,39 @@ ApplicationWindow {
                 }
                 Caption {
                     text: monitor.lightingPreview ? (win.effectOptions.find(effect => effect.id === win.effectId) || {}).name || "" : "RPM"
+                }
+            }
+
+            Repeater {
+                model: monitor.lightingPreview ? win.gpuLighting.length : 0
+                delegate: RowLayout {
+                    id: gpuPreview
+                    required property int index
+                    readonly property var channel: win.gpuLighting[index]
+                    readonly property bool targeted: win.showsLightingPreview(channel)
+                    readonly property string effect: targeted ? win.hardwareEffect : channel?.effect || "off"
+                    readonly property color tint: targeted ? win.previewColor : channel?.color || "transparent"
+                    Layout.fillWidth: true
+                    Caption {
+                        Layout.fillWidth: true
+                        text: gpuPreview.channel?.name || ""
+                        wrapMode: Text.Wrap
+                    }
+                    RowLayout {
+                        spacing: 2
+                        Repeater {
+                            model: 14
+                            delegate: Rectangle {
+                                required property int index
+                                implicitWidth: 6
+                                implicitHeight: 12
+                                radius: Math.min(2, theme.radius)
+                                border.color: win.lineColor
+                                color: LightingPreview.ledColor(gpuPreview.effect, index / 14,
+                                    monitor.previewTime, 0, { first: gpuPreview.tint })
+                            }
+                        }
+                    }
                 }
             }
 
@@ -722,6 +767,7 @@ ApplicationWindow {
                             case "applying": return qsTr("Applying setting…")
                             case "applied": return qsTr("Setting applied.")
                             case "partial": return qsTr("Some channels updated. Apply again to retry.")
+                            case "gpuLightingFailed": return qsTr("Could not update the GPU lighting.")
                             case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
                             case "picker": return qsTr("The system file picker could not open.")
                             case "image": return qsTr("Choose a GIF, JPEG, PNG, WebP, or BMP file up to 16 MB and 4096 × 4096 pixels.")

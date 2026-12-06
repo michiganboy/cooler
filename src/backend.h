@@ -37,7 +37,7 @@ public:
     explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {},
                      const QString &lcdImageDirectory = QStringLiteral("/opt/Cooler/state/database/lcd/images"));
     double cpu() const { return m_cpu; }
-    QVariantList channels() const { return m_channels; }
+    QVariantList channels() const { return m_channels + m_gpuChannels; }
     QString status() const { return m_status; }
     bool busy() const { return m_busy; }
     QVariantList fanCurve() const { return m_fanCurve; }
@@ -125,6 +125,8 @@ private:
     const QString m_lcdImageDirectory;
     QNetworkAccessManager m_network;
     QVariantList m_channels;
+    QVariantList m_gpuChannels;
+    bool m_detectGpu = false;
     QVariantList m_fanCurve;
     int m_fanCurveSensor = -1;
     QNetworkReply *m_curveReply = nullptr;

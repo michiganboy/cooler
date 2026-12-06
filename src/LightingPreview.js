@@ -15,6 +15,7 @@ function ledColor(effect, position, time, fanIndex, palette) {
     const hue = offset => ((offset % 1) + 1) % 1
 
     switch (effect) {
+    case "gpu-external":
     case "off":
         return "transparent"
     case "static":
@@ -28,6 +29,14 @@ function ledColor(effect, position, time, fanIndex, palette) {
         return Qt.hsla(hue(shift + (spiral ? fanIndex * 0.14 + position : 0)),
                        pastel ? 0.68 : 0.90, pastel ? 0.72 : 0.53, 1)
     }
+    case "gpu-blue":
+        return "#0080ff"
+    case "gpu-spectrum":
+        return Qt.hsla(hue(phase), 0.90, 0.53, 1)
+    case "gpu-runway":
+        return Qt.hsla(hue(shift), 0.90, 0.22 + 0.38 * trail(shift, 4), 1)
+    case "gpu-serial":
+        return Qt.hsla(hue(Math.floor(shift * 5) / 5), 0.90, 0.53, 1)
     case "colorpulse":
         return glow(palette.first, pulse(phase))
     case "colorshift":
@@ -74,5 +83,5 @@ function ledColor(effect, position, time, fanIndex, palette) {
 }
 
 function isAnimated(effect) {
-    return !["off", "static", "gradient", "cpu-temperature", "gpu-temperature", "liquid-temperature"].includes(effect)
+    return !["off", "static", "gpu-blue", "gpu-external", "gradient", "cpu-temperature", "gpu-temperature", "liquid-temperature"].includes(effect)
 }

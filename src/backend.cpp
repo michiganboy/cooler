@@ -1,4 +1,8 @@
 #include "backend.h"
+#include "sapphirelighting.h"
+
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
 
 #include <QColor>
 #include <QCryptographicHash>
@@ -69,7 +73,9 @@ QString giphyKeyPath() {
 }
 }
 
-Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {}
+Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {
+    m_detectGpu = true;
+}
 
 Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirectory,
                  const QString &lcdImageDirectory)
@@ -118,6 +124,16 @@ double Backend::readCpu(const QString &root) {
 void Backend::refresh() {
     if (m_busy)
         return;
+    if (m_detectGpu) {
+        m_detectGpu = false;
+        auto *probe = new QFutureWatcher<QVariantList>(this);
+        connect(probe, &QFutureWatcher<QVariantList>::finished, this, [this, probe] {
+            m_gpuChannels = probe->result();
+            probe->deleteLater();
+            emit changed();
+        });
+        probe->setFuture(QtConcurrent::run(SapphireLighting::discover));
+    }
     m_cpu = readCpu("/sys/class/hwmon");
     m_busy = true;
     emit changed();
@@ -302,11 +318,12 @@ void Backend::finishChange(bool success, bool partial) {
 
 QList<QVariantMap> Backend::lightingTargets(const QString &target) const {
     QList<QVariantMap> targets;
-    for (const auto &channel : m_channels) {
+    for (const auto &channel : channels()) {
         const auto item = channel.toMap();
         if (!item.value("rgb").toBool())
             continue;
         const bool matches = target == "all" || item.value("key") == target
+            || (target == "all-hubs" && !item.value("gpu").toBool())
             || target == "hub/" + item.value("device").toString();
         if (matches)
             targets.append(item);
@@ -339,7 +356,12 @@ void Backend::lighting(const QString &target, const QString &effect, const QStri
     const QColor color = solid ? QColor::fromString(hex) : QColor();
     QMap<QString, QJsonArray> hubs;
     QList<QJsonObject> pending;
+    QList<QJsonObject> gpuCommands;
     for (const auto &channel : targets) {
+        if (channel.value("gpu").toBool()) {
+            gpuCommands.append({{"gpu", channel.value("key").toString()}, {"profile", effect}, {"color", hex}});
+            continue;
+        }
         const auto device = channel.value("device").toString();
         const auto id = channel.value("id").toInt();
         if (solid) {
@@ -363,6 +385,7 @@ void Backend::lighting(const QString &target, const QString &effect, const QStri
     for (auto hub = hubs.cbegin(); hub != hubs.cend(); ++hub)
         pending.append({{"deviceId", hub.key()}, {"channelIds", hub.value()}, {"profile", effect}});
 
+    pending.append(gpuCommands);
     startChange();
     applyLighting(std::move(pending), 0, 0);
 }
@@ -374,6 +397,32 @@ void Backend::applyLighting(QList<QJsonObject> pending, int completed, int faile
     }
 
     auto command = pending.takeFirst();
+    if (command.contains("gpu")) {
+        const auto key = command.value("gpu").toString();
+        auto *job = new QFutureWatcher<QVariantMap>(this);
+        connect(job, &QFutureWatcher<QVariantMap>::finished, this,
+                [this, job, key, pending = std::move(pending), completed, failed]() mutable {
+            const auto updated = job->result();
+            job->deleteLater();
+            if (!updated.isEmpty()) {
+                for (auto &channel : m_gpuChannels) {
+                    if (channel.toMap().value("key") == key)
+                        channel = updated;
+                }
+            }
+            if (pending.isEmpty() && completed == 0 && failed == 0) {
+                m_status = updated.isEmpty() ? "gpuLightingFailed" : "applied";
+                m_busy = false;
+                m_change.reset();
+                emit changed();
+                return;
+            }
+            applyLighting(std::move(pending), completed + !updated.isEmpty(), failed + updated.isEmpty());
+        });
+        job->setFuture(QtConcurrent::run(SapphireLighting::apply, key,
+            command.value("profile").toString(), QColor::fromString(command.value("color").toString())));
+        return;
+    }
     const bool override = command.contains("startColor");
     const bool selectStatic = command.take("selectStatic").toBool();
     auto next = [this, pending = std::move(pending), completed, failed](bool saved) mutable {
