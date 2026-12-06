@@ -170,5 +170,6 @@
   "The agent reported a usage limit. Try again after it resets.": "Agenten nåede sin brugsgrænse. Prøv igen efter nulstilling.",
   "The selected agent reported that its image tool is unavailable for this session.": "Den valgte agent meldte, at billedværktøjet ikke er tilgængeligt i denne session.",
   "Match Omarchy theme": "Match Omarchy-temaet",
-  "Use wallpaper textures as inspiration": "Brug baggrundens teksturer som inspiration"
+  "Use wallpaper textures as inspiration": "Brug baggrundens teksturer som inspiration",
+  "Overlay position": "Placering af målinger"
 }

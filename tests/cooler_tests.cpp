@@ -695,8 +695,14 @@ private slots:
 
             QVERIFY(window->setProperty("lcdOverlayChoice", 6));
             QCOMPARE(preview->property("readings").toList().size(), 2);
+            auto *position = item(window->contentItem(), "lcdOverlayPosition");
+            QVERIFY(position && position->isVisible());
+            QVERIFY(position->setProperty("value", 82));
+            QVERIFY(QMetaObject::invokeMethod(position, "moved"));
+            QCOMPARE(preview->property("overlayMargin").toInt(), 82);
             writes.clear();
-            backend.applyLcdImage(window->property("lcdIndex").toInt(), 2, 0, 0.25, 6);
+            backend.applyLcdImage(window->property("lcdIndex").toInt(), 2, 0, 0.25, 6, false,
+                                  window->property("lcdOverlayMargin").toInt());
             QTRY_VERIFY(!backend.busy());
             QCOMPARE(backend.status(), QString("applied"));
             QCOMPARE(QImage::fromData(lcdUpload, "GIF").size(), QSize(480, 480));
@@ -704,6 +710,7 @@ private slots:
             QCOMPARE(writes.at(0).first, QByteArray("/api/lcd/modes"));
             const auto profile = writes.at(0).second;
             QCOMPARE(profile.value("profileId").toInt(), 102);
+            QCOMPARE(profile.value("margin").toInt(), 82);
             QVERIFY(!profile.value("backgroundImage").toString().isEmpty());
             const auto sensors = profile.value("sensors").toObject();
             QCOMPARE(sensors.value("0").toObject().value("sensor").toInt(-1), 0);

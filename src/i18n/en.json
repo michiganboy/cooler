@@ -173,5 +173,6 @@
   "The agent reported a usage limit. Try again after it resets.": "The agent reported a usage limit. Try again after it resets.",
   "The selected agent reported that its image tool is unavailable for this session.": "The selected agent reported that its image tool is unavailable for this session.",
   "Match Omarchy theme": "Match Omarchy theme",
-  "Use wallpaper textures as inspiration": "Use wallpaper textures as inspiration"
+  "Use wallpaper textures as inspiration": "Use wallpaper textures as inspiration",
+  "Overlay position": "Overlay position"
 }

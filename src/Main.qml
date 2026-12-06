@@ -59,6 +59,8 @@ ApplicationWindow {
     readonly property bool hasOverlayImage: lcdShowsImage && (editingLcdImage
         ? !backend.lcdMediaAnimated : !!lcd.lcdImage && lcd.lcdImage.toString().length > 0 && !lcd.lcdImageAnimated)
     property int lcdOverlayChoice: -2
+    property int lcdOverlayMarginDraft: -1
+    readonly property int lcdOverlayMargin: lcdOverlayMarginDraft >= 0 ? lcdOverlayMarginDraft : (lcd.lcdOverlayMargin ?? 60)
     readonly property int lcdOverlay: lcdOverlayChoice === -2 ? (lcd.lcdOverlay ?? -1) : lcdOverlayChoice
     readonly property var lcdOverlayModes: [{ id: -1, name: qsTr("No overlay") }].concat(
         lcdModes.filter(mode => [0, 1, 2, 3, 4, 6, 9].includes(mode.id)))
@@ -73,6 +75,7 @@ ApplicationWindow {
     onLcdIndexChanged: {
         lcdDraftMode = -1
         lcdOverlayChoice = -2
+        lcdOverlayMarginDraft = -1
     }
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
     readonly property var effectOptions: [
@@ -248,6 +251,7 @@ ApplicationWindow {
         function onLcdMediaChanged() {
             win.lcdDraftMode = 10
             win.lcdOverlayChoice = -1
+            win.lcdOverlayMarginDraft = 60
             lcdPreview.resetFraming()
             const framing = backend.lcdFraming
             if (framing.name) {
@@ -1165,13 +1169,14 @@ ApplicationWindow {
                                 leftInset: 0
                                 rightInset: 0
                                 enabled: win.lcdIndex >= 0 && !backend.busy
-                                    && (win.lcdShowsImage ? (win.editingLcdImage || win.hasOverlayImage && win.lcdOverlayChoice !== -2)
+                                    && (win.lcdShowsImage ? (win.editingLcdImage || win.hasOverlayImage
+                                        && (win.lcdOverlayChoice !== -2 || win.lcdOverlayMarginDraft !== -1))
                                         : win.lcdMode === 100 ? !!backend.lcdDesign.start && win.lcdDraftMode === 100
                                         : lcdModePicker.currentIndex >= 0)
                                 onClicked: {
                                     if (win.lcdShowsImage)
                                         backend.applyLcdImage(win.lcdIndex, lcdPreview.zoom, lcdPreview.panX, lcdPreview.panY,
-                                            win.hasOverlayImage ? win.lcdOverlay : -1, !win.editingLcdImage)
+                                            win.hasOverlayImage ? win.lcdOverlay : -1, !win.editingLcdImage, win.lcdOverlayMargin)
                                     else if (win.lcdMode === 100)
                                         backend.applyLcdDesign(win.lcdIndex)
                                     else
@@ -1216,6 +1221,7 @@ ApplicationWindow {
                                         mediaRect: editable ? backend.lcdFrame(zoom, panX, panY) : Qt.rect(0, 0, 480, 480)
                                         gauge: win.lcdGauge
                                         gaugeFraction: win.gaugeTemperature / (win.lcdGauge.sensor === 2 ? 60 : 100)
+                                        overlayMargin: win.lcdOverlayMargin
                                         readings: {
                                             if (!win.hasOverlayImage)
                                                 return []
@@ -1321,6 +1327,22 @@ ApplicationWindow {
                                                 currentIndex: model.findIndex(option => option.id === win.lcdOverlay)
                                                 enabled: !backend.busy
                                                 onActivated: index => win.lcdOverlayChoice = model[index].id
+                                            }
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            visible: win.hasOverlayImage && win.lcdOverlay >= 0
+                                            Caption { text: qsTr("Overlay position") }
+                                            Slider {
+                                                objectName: "lcdOverlayPosition"
+                                                Layout.fillWidth: true
+                                                Accessible.name: qsTr("Overlay position")
+                                                from: 10
+                                                to: 100
+                                                stepSize: 1
+                                                value: win.lcdOverlayMargin
+                                                enabled: !backend.busy
+                                                onMoved: win.lcdOverlayMarginDraft = value
                                             }
                                         }
                                         RowLayout {

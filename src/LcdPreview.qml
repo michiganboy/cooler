@@ -15,6 +15,7 @@ Item {
     required property color backing
     readonly property bool showingImage: media.toString().length > 0
     property var readings: []
+    property int overlayMargin: 60
     property var gauge: ({})
     property real gaugeFraction: 0
     property int orientation: 0
@@ -63,7 +64,7 @@ Item {
                     required property int index
                     width: sourceFrame.width
                     height: 125 * sourceFrame.height / 480
-                    y: (240 - root.readings.length * 62.5 + 60 + index * 125) * sourceFrame.height / 480
+                    y: (240 - root.readings.length * 62.5 + root.overlayMargin + index * 125) * sourceFrame.height / 480
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: heading.top
