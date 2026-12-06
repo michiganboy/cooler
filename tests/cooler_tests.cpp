@@ -207,14 +207,18 @@ private slots:
         QVERIFY(write(source, QByteArray::fromBase64("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7")));
         const auto saved = dir.filePath("saved-gifs");
         Backend backend(QUrl(), nullptr, saved);
-        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(source)));
+        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(source), false, "Original name"));
+        QCOMPARE(backend.savedGifs().size(), 1);
         QVERIFY(backend.saveGif("A favorite", 1.75, 0.2, -0.1));
+        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(source), false, "Original name"));
+        QCOMPARE(backend.lcdFraming().value("zoom").toDouble(), 1.75);
         QCOMPARE(backend.savedGifs().size(), 1);
         QVERIFY(QFile::remove(source));
 
         Backend reopened(QUrl(), nullptr, saved);
         const auto favorite = reopened.savedGifs().first().toMap();
         QCOMPARE(favorite.value("name").toString(), QString("A favorite"));
+        QVERIFY(QFile::exists(favorite.value("media").toUrl().toLocalFile()));
         const auto id = favorite.value("id").toString();
         const auto framing = reopened.openSavedGif(id);
         QCOMPARE(framing.value("zoom").toDouble(), 1.75);
@@ -233,7 +237,7 @@ private slots:
         int refreshes = 0;
         auto hub = [](const QJsonObject &channels, const QJsonArray &modes, const QJsonObject &profiles) {
             return QJsonObject{{"Product", "iCUE LINK System Hub"}, {"GetDevice", QJsonObject{
-                {"devices", channels}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
+                {"devices", channels}, {"GpuTemp", 48}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
             }}};
         };
         const QJsonObject profiles{{"static", QJsonObject()}, {"wave", QJsonObject()},
@@ -282,7 +286,9 @@ private slots:
             });
         });
 
-        Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())));
+        QTemporaryDir savedGifs;
+        QVERIFY(savedGifs.isValid());
+        Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())), nullptr, savedGifs.path());
         backend.refresh();
         QTRY_COMPARE(backend.channels().size(), 3);
         QCOMPARE(backend.lightingEffects("all"), QStringList({"static", "wave"}));
@@ -501,6 +507,11 @@ private slots:
         QVERIFY(lcdName && lcdPicker && preview);
         QCOMPARE(lcdName->property("text").toString(), QString("iCUE LINK TITAN 360 LCD"));
         QVERIFY(!lcdPicker->isVisible());
+        QVERIFY(window->setProperty("lcdDraftMode", 3));
+        QVERIFY(preview->property("reading").toString().contains("48"));
+        QVERIFY(window->setProperty("lcdDraftMode", 6));
+        QVERIFY(preview->property("reading").toString().contains("48"));
+
 
         const auto sourcePath = dir.filePath("framing.png");
         QImage source(400, 200, QImage::Format_RGB32);
@@ -536,6 +547,29 @@ private slots:
             QCOMPARE(writes.at(1).first, QByteArray("/api/lcd"));
             QCOMPARE(writes.at(1).second.value("mode").toInt(), 10);
         }
+
+        const auto animation = dir.filePath("two-frames.gif");
+        QVERIFY(write(animation, QByteArray::fromBase64(
+            "R0lGODlhAQABAPAAAP8AAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAKAAAACwAAAAAAQABAAACAkQBACH5BAAoAAAALAAAAAABAAEAgAAA/wAAAAICRAEAOw==")));
+        QVERIFY(backend.stageLcdMedia(QUrl::fromLocalFile(animation)));
+        QVERIFY(backend.saveGif("Two frames", 1.5, 0.2, -0.1));
+        auto *openGallery = item(window->contentItem(), "openSavedGifs");
+        QVERIFY(openGallery);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          openGallery->mapToScene(openGallery->boundingRect().center()).toPoint());
+        const auto animationProperty = [window](const char *name) {
+            const auto *thumbnail = item(window->contentItem(), "savedGifAnimation");
+            return thumbnail ? thumbnail->property(name).toInt() : -1;
+        };
+        QTRY_COMPARE(animationProperty("frameCount"), 2);
+        const int initialFrame = animationProperty("currentFrame");
+        QTRY_VERIFY(animationProperty("currentFrame") >= 0 && animationProperty("currentFrame") != initialFrame);
+        auto *thumbnail = item(window->contentItem(), "savedGifAnimation");
+        QVERIFY(thumbnail);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          thumbnail->mapToScene(thumbnail->boundingRect().center()).toPoint());
+        QCOMPARE(preview->property("zoom").toDouble(), 1.5);
+        QCOMPARE(preview->property("panX").toDouble(), 0.2);
     }
 
     void readsCpuPackageTemperature() {

@@ -139,8 +139,9 @@
   "GIF name": "اسم صورة GIF",
   "No saved GIFs yet.": "لا توجد صور GIF محفوظة بعد.",
   "Could not open the saved GIF.": "تعذر فتح صورة GIF المحفوظة.",
-  "Confirm removal": "أكّد الإزالة",
-  "Remove": "أزل",
   "Could not remove the saved GIF.": "تعذر إزالة صورة GIF المحفوظة.",
-  "Could not save the GIF.": "تعذر حفظ صورة GIF."
+  "Could not save the GIF.": "تعذر حفظ صورة GIF.",
+  "Confirm deletion": "أكّد الحذف",
+  "Delete": "احذف",
+  "Untitled GIF": "صورة GIF بلا اسم"
 }

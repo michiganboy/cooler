@@ -139,8 +139,9 @@
   "GIF name": "GIF-navn",
   "No saved GIFs yet.": "Ingen gemte GIF'er endnu.",
   "Could not open the saved GIF.": "Kunne ikke åbne den gemte GIF.",
-  "Confirm removal": "Bekræft fjernelse",
-  "Remove": "Fjern",
   "Could not remove the saved GIF.": "Kunne ikke fjerne den gemte GIF.",
-  "Could not save the GIF.": "Kunne ikke gemme GIF'en."
+  "Could not save the GIF.": "Kunne ikke gemme GIF'en.",
+  "Confirm deletion": "Bekræft sletning",
+  "Delete": "Slet",
+  "Untitled GIF": "GIF uden navn"
 }

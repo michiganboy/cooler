@@ -142,8 +142,9 @@
   "GIF name": "GIF name",
   "No saved GIFs yet.": "No saved GIFs yet.",
   "Could not open the saved GIF.": "Could not open the saved GIF.",
-  "Confirm removal": "Confirm removal",
-  "Remove": "Remove",
   "Could not remove the saved GIF.": "Could not remove the saved GIF.",
-  "Could not save the GIF.": "Could not save the GIF."
+  "Could not save the GIF.": "Could not save the GIF.",
+  "Confirm deletion": "Confirm deletion",
+  "Delete": "Delete",
+  "Untitled GIF": "Untitled GIF"
 }

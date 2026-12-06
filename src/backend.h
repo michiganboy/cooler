@@ -24,6 +24,7 @@ class Backend : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QVariantList fanCurve READ fanCurve NOTIFY fanCurveChanged)
     Q_PROPERTY(int fanCurveSensor READ fanCurveSensor NOTIFY fanCurveChanged)
+    Q_PROPERTY(QVariantMap lcdFraming READ lcdFraming NOTIFY lcdMediaChanged)
     Q_PROPERTY(QUrl lcdMedia READ lcdMedia NOTIFY lcdMediaChanged)
     Q_PROPERTY(QSize lcdMediaSize READ lcdMediaSize NOTIFY lcdMediaChanged)
     Q_PROPERTY(bool lcdMediaAnimated READ lcdMediaAnimated NOTIFY lcdMediaChanged)
@@ -40,7 +41,8 @@ public:
     QUrl lcdMedia() const { return m_lcdMedia; }
     QSize lcdMediaSize() const { return m_lcdMediaSize; }
     bool lcdMediaAnimated() const { return m_lcdMediaAnimated; }
-    bool stageLcdMedia(const QUrl &url, bool gifOnly = false);
+    bool stageLcdMedia(const QUrl &url, bool gifOnly = false, const QString &saveAs = {});
+    QVariantMap lcdFraming() const;
     static QRect fitLcdMedia(const QSize &size, double zoom, double x, double y);
     static QVariantList giphySearchResults(const QJsonArray &entries);
     static QUrl giphyMediaUrl(const QString &link);
@@ -57,7 +59,7 @@ public:
     Q_INVOKABLE QVariantMap openSavedGif(const QString &id);
     Q_INVOKABLE bool removeSavedGif(const QString &id);
     Q_INVOKABLE void chooseLcdImage();
-    Q_INVOKABLE void downloadGiphy(const QString &link);
+    Q_INVOKABLE void downloadGiphy(const QString &link, const QString &title);
     bool giphyReady() const { return !m_giphyKey.isEmpty(); }
     Q_INVOKABLE void setGiphyKey(const QString &key);
     Q_INVOKABLE void searchGiphy(const QString &query);
@@ -85,6 +87,7 @@ private:
     void uploadLcdImage(const QVariantMap &target, const QString &path, bool animated,
                         const std::shared_ptr<QTemporaryDir> &staging);
     QString m_savedGifPath;
+    QString m_savedGifId;
     QString m_giphyKey;
     QString m_giphyStatus;
     QVariantList m_giphyResults;

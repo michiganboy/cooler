@@ -1,6 +1,7 @@
 #include "backend.h"
 
 #include <QColor>
+#include <QCryptographicHash>
 #include <QDesktopServices>
 #include <QImageReader>
 #include <QStandardPaths>
@@ -78,7 +79,7 @@ Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirec
         m_giphyKey = QString::fromUtf8(key.read(256)).trimmed();
     m_network.setProxy(QNetworkProxy::NoProxy);
     connect(&m_picker, &PortalFilePicker::openSelected, this, [this](const QUrl &url) {
-        m_status = stageLcdMedia(url) ? QString() : QStringLiteral("image");
+        m_status = stageLcdMedia(url, false, QFileInfo(url.toLocalFile()).completeBaseName()) ? QString() : QStringLiteral("image");
         emit changed();
     });
     connect(&m_picker, &PortalFilePicker::failed, this, [this] {
@@ -180,6 +181,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
             const auto hardwareName = item.value("name").toString().left(60);
             const auto deviceProfile = hubData.value("DeviceProfile").toObject();
             const auto channelKey = QString::number(id);
+            const auto gpuTemperature = hubData.value("GpuTemp").toDouble(-1);
             const auto override = deviceProfile.value("RGBOverride").toObject().value(channelKey)
                 .toObject().value("0").toObject();
             const auto startColor = override.value("RGBStartColor").toObject();
@@ -193,6 +195,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
                 {"lcdMode", deviceProfile.value("LCDModes").toObject().value(channelKey).toInt(-1)},
                 {"lcdRotation", deviceProfile.value("LCDRotations").toObject().value(channelKey).toInt(0)},
+                {"gpuTemperature", gpuTemperature > 0 ? gpuTemperature : -1},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},
                 {"profile", item.value("profile").toString().left(40)},
                 {"hardwareName", hardwareName},
@@ -485,9 +488,15 @@ QVariantList Backend::savedGifs() const {
             continue;
         const auto name = savedGifMetadata(directory, id).value("name").toString();
         if (!name.isEmpty())
-            results.append(QVariantMap{{"id", id}, {"name", name}});
+            results.append(QVariantMap{{"id", id}, {"name", name},
+                                       {"media", QUrl::fromLocalFile(directory.filePath(id + ".gif"))}});
     }
     return results;
+}
+
+QVariantMap Backend::lcdFraming() const {
+    return m_savedGifId.isEmpty() ? QVariantMap()
+        : savedGifMetadata(QDir(m_savedGifPath), m_savedGifId).toVariantMap();
 }
 
 bool Backend::saveGif(const QString &name, double zoom, double x, double y) {
@@ -498,19 +507,29 @@ bool Backend::saveGif(const QString &name, double zoom, double x, double y) {
     const QDir directory(m_savedGifPath);
     if (!QDir().mkpath(directory.path()))
         return false;
-    const auto id = QUuid::createUuid().toString(QUuid::Id128);
+    auto id = m_savedGifId;
+    if (id.isEmpty()) {
+        QFile source(m_lcdMedia.toLocalFile());
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (!source.open(QIODevice::ReadOnly) || !hash.addData(&source))
+            return false;
+        id = QString::fromLatin1(hash.result().left(16).toHex());
+    }
     const auto gifPath = directory.filePath(id + ".gif");
-    if (!QFile::copy(m_lcdMedia.toLocalFile(), gifPath))
+    const bool added = !QFile::exists(gifPath);
+    if (added && !QFile::copy(m_lcdMedia.toLocalFile(), gifPath))
         return false;
 
     QSaveFile metadata(directory.filePath(id + ".json"));
     const auto bytes = QJsonDocument(QJsonObject{{"name", title}, {"zoom", zoom}, {"x", x}, {"y", y}})
                            .toJson(QJsonDocument::Compact);
     if (!metadata.open(QIODevice::WriteOnly) || metadata.write(bytes) != bytes.size() || !metadata.commit()) {
-        QFile::remove(gifPath);
+        if (added)
+            QFile::remove(gifPath);
         return false;
     }
 
+    m_savedGifId = id;
     emit savedGifsChanged();
     return true;
 }
@@ -545,6 +564,8 @@ bool Backend::removeSavedGif(const QString &id) {
     if (QFile::exists(path) && !QFile::remove(path))
         return false;
     const bool removed = QFile::remove(directory.filePath(id + ".json"));
+    if (id == m_savedGifId)
+        m_savedGifId.clear();
     emit savedGifsChanged();
     return removed;
 }
@@ -554,7 +575,7 @@ void Backend::chooseLcdImage() {
         m_picker.openImage();
 }
 
-bool Backend::stageLcdMedia(const QUrl &url, bool gifOnly) {
+bool Backend::stageLcdMedia(const QUrl &url, bool gifOnly, const QString &saveAs) {
     const QFileInfo file(url.toLocalFile());
     if (!url.isLocalFile() || !file.isFile() || !file.isReadable() || file.size() <= 0 || file.size() > maxSourceBytes)
         return false;
@@ -573,6 +594,22 @@ bool Backend::stageLcdMedia(const QUrl &url, bool gifOnly) {
     m_lcdMediaSize = size;
     m_lcdMediaAnimated = format == "gif";
     m_lcdMediaFormat = format;
+    m_savedGifId.clear();
+    if (m_lcdMediaAnimated) {
+        if (file.absolutePath() == QDir(m_savedGifPath).absolutePath() && validSavedGifId(file.completeBaseName())) {
+            m_savedGifId = file.completeBaseName();
+        } else if (!saveAs.trimmed().isEmpty()) {
+            QFile source(file.absoluteFilePath());
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            if (source.open(QIODevice::ReadOnly) && hash.addData(&source)) {
+                const auto id = QString::fromLatin1(hash.result().left(16).toHex());
+                if (!savedGifMetadata(QDir(m_savedGifPath), id).isEmpty())
+                    m_savedGifId = id;
+                else
+                    saveGif(saveAs, 1, 0, 0);
+            }
+        }
+    }
     emit lcdMediaChanged();
     if (m_downloads && previous != file.absoluteFilePath() && previous.startsWith(m_downloads->path() + "/"))
         QFile::remove(previous);
@@ -678,7 +715,7 @@ void Backend::searchGiphy(const QString &query) {
     });
 }
 
-void Backend::downloadGiphy(const QString &link) {
+void Backend::downloadGiphy(const QString &link, const QString &title) {
     if (m_busy)
         return;
     const auto url = giphyMediaUrl(link);
@@ -710,7 +747,7 @@ void Backend::downloadGiphy(const QString &link) {
             reply->abort();
     };
     connect(reply, &QNetworkReply::readyRead, this, collect);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, buffer, collect] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, buffer, collect, title] {
         collect();
         const bool downloaded = reply->error() == QNetworkReply::NoError
             && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200
@@ -723,7 +760,7 @@ void Backend::downloadGiphy(const QString &link) {
             QFile file(path);
             const bool saved = file.open(QIODevice::WriteOnly) && file.write(*buffer) == buffer->size();
             file.close();
-            staged = saved && stageLcdMedia(QUrl::fromLocalFile(path), true);
+            staged = saved && stageLcdMedia(QUrl::fromLocalFile(path), true, title);
             if (!staged)
                 QFile::remove(path);
         }
@@ -795,6 +832,10 @@ void Backend::applyLcdImage(int channel, double zoom, double x, double y) {
         args << "-vf" << transform << "-frames:v" << "1" << "-q:v" << "2";
     }
     args << output;
+
+    const auto savedName = lcdFraming().value("name").toString();
+    if (!savedName.isEmpty())
+        saveGif(savedName, zoom, x, y);
 
     startChange("rendering");
     auto *process = new QProcess(this);

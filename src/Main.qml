@@ -200,6 +200,12 @@ ApplicationWindow {
         function onLcdMediaChanged() {
             win.lcdDraftMode = 10
             lcdPreview.resetFraming()
+            const framing = backend.lcdFraming
+            if (framing.name) {
+                lcdPreview.changeZoom(framing.zoom)
+                lcdPreview.panX = framing.x
+                lcdPreview.panY = framing.y
+            }
         }
 
         function onChanged() {
@@ -1137,8 +1143,9 @@ ApplicationWindow {
                                             case 0: return win.temperature(win.lcd.temperature)
                                             case 1: return win.lcd.rpm >= 0 ? qsTr("%1 RPM").arg(win.lcd.rpm) : "—"
                                             case 2: return win.temperature(backend.cpu)
+                                            case 3: return win.temperature(win.lcd.gpuTemperature)
                                             case 4: return win.temperature(win.lcd.temperature)
-                                            case 6: return win.temperature(backend.cpu)
+                                            case 6: return win.temperature(backend.cpu) + "\n" + win.temperature(win.lcd.gpuTemperature)
                                             case 9: return clock.toLocaleTimeString(Qt.locale(translator.language), Locale.ShortFormat)
                                             default: return ""
                                             }
@@ -1166,6 +1173,7 @@ ApplicationWindow {
                                                 Layout.fillWidth: true
                                                 Action {
                                                     Layout.fillWidth: true
+                                                    objectName: "openSavedGifs"
                                                     text: qsTr("Saved GIFs")
                                                     onClicked: {
                                                         savedGifsDialog.saving = false
@@ -1258,25 +1266,45 @@ ApplicationWindow {
                 visible: !savedGifsDialog.saving && savedGifList.count === 0
                 text: qsTr("No saved GIFs yet.")
             }
-            ListView {
+            GridView {
                 id: savedGifList
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(count, 5) * 54
+                Layout.preferredHeight: Math.min(Math.ceil(count / 3), 2) * cellHeight
                 visible: !savedGifsDialog.saving && count > 0
+                cellWidth: (width - 12) / 3
+                cellHeight: 164
                 clip: true
                 model: backend.savedGifs
                 ScrollBar.vertical: ScrollBar {}
-                delegate: RowLayout {
+                delegate: ColumnLayout {
+                    id: savedTile
                     required property var modelData
-                    width: savedGifList.width - 12
-                    height: 54
-                    Action {
+                    width: savedGifList.cellWidth - 8
+                    height: savedGifList.cellHeight - 8
+                    spacing: 2
+                    Button {
+                        id: savedPreview
                         Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        text: modelData.name
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 80
                         enabled: !backend.busy
+                        padding: 3
+                        Accessible.name: savedTile.modelData.name
+                        background: Rectangle {
+                            color: win.panelColor
+                            radius: theme.radius
+                            border.color: savedPreview.hovered || savedPreview.visualFocus ? theme.accent : win.lineColor
+                        }
+                        contentItem: AnimatedImage {
+                            objectName: "savedGifAnimation"
+                            source: savedTile.modelData.media
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            playing: savedGifsDialog.opened && visible
+                        }
                         onClicked: {
-                            const draft = backend.openSavedGif(modelData.id)
+                            const draft = backend.openSavedGif(savedTile.modelData.id)
                             if (draft.name) {
                                 lcdPreview.changeZoom(draft.zoom)
                                 lcdPreview.panX = draft.x
@@ -1287,18 +1315,26 @@ ApplicationWindow {
                             }
                         }
                     }
+                    Caption {
+                        Layout.fillWidth: true
+                        text: savedTile.modelData.name
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        horizontalAlignment: Text.AlignHCenter
+                    }
                     Action {
-                        text: savedGifsDialog.removingId === modelData.id ? qsTr("Confirm removal") : qsTr("Remove")
+                        Layout.alignment: Qt.AlignHCenter
+                        text: savedGifsDialog.removingId === savedTile.modelData.id ? qsTr("Confirm deletion") : qsTr("Delete")
                         enabled: !backend.busy
                         onClicked: {
-                            if (savedGifsDialog.removingId !== modelData.id) {
-                                savedGifsDialog.removingId = modelData.id
+                            if (savedGifsDialog.removingId !== savedTile.modelData.id) {
+                                savedGifsDialog.removingId = savedTile.modelData.id
                                 return
                             }
                             const zoom = lcdPreview.zoom
                             const x = lcdPreview.panX
                             const y = lcdPreview.panY
-                            const removed = backend.removeSavedGif(modelData.id)
+                            const removed = backend.removeSavedGif(savedTile.modelData.id)
                             lcdPreview.changeZoom(zoom)
                             lcdPreview.panX = x
                             lcdPreview.panY = y
@@ -1470,7 +1506,7 @@ ApplicationWindow {
                         playing: giphyDialog.opened && visible
                     }
                     onClicked: {
-                        backend.downloadGiphy(modelData.link)
+                        backend.downloadGiphy(modelData.link, modelData.title || qsTr("Untitled GIF"))
                         giphyDialog.close()
                     }
                 }
