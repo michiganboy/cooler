@@ -4,7 +4,7 @@
 
 Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through a bundled hardware engine based on OpenLinkHub 0.9.6. Click the temperature in the Omarchy top bar or open **Cooler** from Super+Space.
 
-Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, and Performance, backed by OpenLinkHub's Quiet, Normal, and Performance curves. The panel shows temperature and RPM when the selected channel reports them. RGB channels offer Off, Solid, and Rainbow. Use **LED colors** or L to set a solid hex color for the selected channel. The AIO LCD can show coolant, CPU or GPU temperature, combined readings, or a clock.
+Select a channel by hub and channel number. Fan channels offer Quiet, Balanced, and Performance, backed by OpenLinkHub's Quiet, Normal, and Performance curves. The panel shows temperature and RPM when the selected channel reports them. Lighting opens with **All fans** selected. Apply a solid color or effect to every RGB fan across the connected hubs, or select an individual channel. Choose a swatch, enter a hex code, or enter red, green, and blue values from 0 to 255. Cooler shows the effects supported by the selected hardware. The AIO LCD can show coolant, CPU or GPU temperature, combined readings, or a clock.
 
 The Cooling tab includes a fixed fan duty and a curve with three adjustable CPU temperature points. The LCD tab uses the desktop file picker to send GIF, JPEG, WebP, or BMP files under 5 MB to the selected LCD channel. The app sends these settings to the bundled engine over the local API.
 
@@ -14,7 +14,7 @@ The top bar reads Linux's CPU sensor every five seconds while visible. The app r
 | --- | --- |
 | Space | Refresh readings |
 | C | Edit the selected fan’s curve |
-| L | Open the LED color picker |
+| L | Open Lighting |
 | ? | Show keyboard shortcuts |
 | Q | Close the window |
 

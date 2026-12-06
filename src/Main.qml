@@ -5,10 +5,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 720
-    height: 585
-    minimumWidth: 580
-    minimumHeight: 460
+    width: 910
+    height: 540
+    minimumWidth: 720
+    minimumHeight: 510
     visible: true
     title: "Cooler"
     color: theme.background
@@ -19,18 +19,85 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
-    property int selected: 0
+    readonly property color panelColor: Qt.tint(theme.background, Qt.alpha(theme.foreground, 0.035))
+    readonly property color lineColor: Qt.alpha(theme.foreground, 0.15)
+    readonly property color mutedColor: Qt.alpha(theme.foreground, 0.70)
+    property int section: 0
+    property string fanKey: ""
+    property string lcdKey: ""
+    property string lightingTarget: "fans"
+    property string effectId: "static"
+    property color draftColor: "#ffffff"
     readonly property var channels: backend.channels
-    readonly property var aio: channels.find(channel => channel.lcd) || ({})
-    readonly property var channel: channels[Math.min(selected, channels.length - 1)] || ({})
+    readonly property var fans: channels.filter(channel => channel.fan)
+    readonly property var displays: channels.filter(channel => channel.lcd)
+    readonly property var lightingChannels: channels.filter(channel => channel.rgb)
+    readonly property var lightingFans: lightingChannels.filter(channel => channel.fan)
+    readonly property var fan: fans.find(channel => channel.key === fanKey) || fans[0] || ({})
+    readonly property var lcd: displays.find(channel => channel.key === lcdKey) || displays[0] || ({})
+    readonly property int fanIndex: channels.findIndex(channel => channel.key === fan.key)
+    readonly property int lcdIndex: channels.findIndex(channel => channel.key === lcd.key)
+    readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
+    readonly property var effectOptions: [
+        { id: "static", name: qsTr("Solid color") }, { id: "off", name: qsTr("Off") },
+        { id: "rainbow", name: qsTr("Rainbow") }, { id: "pastelrainbow", name: qsTr("Pastel rainbow") },
+        { id: "wave", name: qsTr("Wave") }, { id: "colorpulse", name: qsTr("Color pulse") },
+        { id: "colorshift", name: qsTr("Color shift") }, { id: "colorwarp", name: qsTr("Color warp") },
+        { id: "marquee", name: qsTr("Marquee") }, { id: "spinner", name: qsTr("Spinner") },
+        { id: "spiralrainbow", name: qsTr("Spiral rainbow") },
+        { id: "pastelspiralrainbow", name: qsTr("Pastel spiral rainbow") },
+        { id: "arc", name: qsTr("Arc") }, { id: "circle", name: qsTr("Circle") },
+        { id: "circleshift", name: qsTr("Circle shift") }, { id: "flickering", name: qsTr("Flicker") },
+        { id: "gradient", name: qsTr("Gradient") }, { id: "nebula", name: qsTr("Nebula") },
+        { id: "rain", name: qsTr("Rain") }, { id: "rotarystack", name: qsTr("Rotary stack") },
+        { id: "rotator", name: qsTr("Rotator") }, { id: "sequential", name: qsTr("Sequential") },
+        { id: "storm", name: qsTr("Storm") }, { id: "watercolor", name: qsTr("Watercolor") },
+        { id: "cpu-temperature", name: qsTr("CPU temperature") },
+        { id: "gpu-temperature", name: qsTr("GPU temperature") },
+        { id: "liquid-temperature", name: qsTr("Coolant temperature") }
+    ].filter(effect => supportedEffects.includes(effect.id))
+    readonly property bool typing: hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
 
     function temperature(value) {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
     }
 
+    function channelName(channel) {
+        return qsTr("Hub %1 · Channel %2 · %3").arg(channel.hub).arg(channel.id).arg(channel.name)
+    }
+
+    function setColor(hex, source) {
+        draftColor = hex
+        if (source !== "hex")
+            hexField.text = hex
+        if (source !== "rgb") {
+            redField.text = parseInt(hex.slice(1, 3), 16).toString()
+            greenField.text = parseInt(hex.slice(3, 5), 16).toString()
+            blueField.text = parseInt(hex.slice(5, 7), 16).toString()
+        }
+    }
+
+    function updateRgb() {
+        if (redField.acceptableInput && greenField.acceptableInput && blueField.acceptableInput)
+            setColor("#" + [redField, greenField, blueField].map(field => Number(field.text).toString(16).padStart(2, "0")).join(""), "rgb")
+    }
+
+    function selectTarget(key) {
+        lightingTarget = key
+        const channel = lightingChannels.find(item => item.key === key)
+        const first = lightingFans[0]
+        const sharedColor = first && lightingFans.every(item => item.color === first.color) ? first.color : "#ffffff"
+        effectId = channel && supportedEffects.includes(channel.effect) ? channel.effect : "static"
+        setColor(channel ? channel.color : sharedColor, "")
+    }
+
+    function applyLighting() {
+        if (applyButton.enabled)
+            backend.lighting(lightingTarget, effectId, draftColor.toString())
+    }
     function editFan(fixed) {
         fanEditor.fixed = fixed
-        const profile = win.channel.profile || ""
+        const profile = win.fan.profile || ""
         const fixedProfile = /^CoolerFixed(\d+)$/.exec(profile)
         const customProfile = /^CoolerCurve(\d+)X(\d+)X(\d+)$/.exec(profile)
         slowSpeed.value = fixed ? (fixedProfile ? Number(fixedProfile[1]) : 70)
@@ -40,32 +107,30 @@ ApplicationWindow {
         fanEditor.open()
     }
 
-    function chooseLedColor() {
-        ledHex.text = win.channel.color || "#ffffff"
-        ledColor.open()
+    Connections {
+        target: backend
+        function onChanged() {
+            if (!lightingTargetPicker.initialized && win.lightingFans.length > 0) {
+                lightingTargetPicker.initialized = true
+                win.selectTarget("fans")
+            }
+        }
     }
-
     Component.onCompleted: backend.refresh()
     Timer {
         interval: 4000
         repeat: true
-        running: win.active && win.visible && !ledColor.opened && !fanEditor.opened
+        running: win.active && win.visible && !fanEditor.opened
         onTriggered: backend.refresh()
     }
-    Shortcut { sequence: "Space"; enabled: !help.opened && !ledColor.opened && !fanEditor.opened && !backend.busy; onActivated: backend.refresh() }
-    Shortcut { sequence: "?"; enabled: !ledColor.opened && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !help.opened && !ledColor.opened && !fanEditor.opened; onActivated: win.close() }
-
-    Shortcut {
-        sequence: "L"
-        enabled: !!win.channel.rgb && !backend.busy && !help.opened && !ledColor.opened && !fanEditor.opened
-        onActivated: win.chooseLedColor()
-    }
-
+    Shortcut { sequence: "Space"; enabled: !win.typing && !help.opened && !fanEditor.opened && !backend.busy; onActivated: backend.refresh() }
+    Shortcut { sequence: "?"; enabled: !win.typing && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { sequence: "Q"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.close() }
+    Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
     Shortcut {
         sequence: "C"
-        enabled: !!win.channel.fan && !backend.busy && !help.opened && !ledColor.opened && !fanEditor.opened
-        onActivated: win.editFan(false)
+        enabled: !win.typing && win.fanIndex >= 0 && !help.opened && !fanEditor.opened && !backend.busy
+        onActivated: { win.section = 1; win.editFan(false) }
     }
 
     component Action: Button {
@@ -73,196 +138,385 @@ ApplicationWindow {
     }
     component Heading: Label {
         font.bold: true
-        font.pixelSize: 17
+        font.pixelSize: 19
         textFormat: Text.PlainText
     }
+    component Caption: Label {
+        color: win.mutedColor
+        textFormat: Text.PlainText
+        font.pixelSize: 13
+    }
+    component Picker: ComboBox {
+        id: control
+        Layout.fillWidth: true
+        Material.roundedScale: theme.radius
+        contentItem: Label {
+            text: control.displayText
+            color: control.enabled ? theme.foreground : win.mutedColor
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            leftPadding: win.rightToLeft ? 35 : 14
+            rightPadding: win.rightToLeft ? 14 : 35
+            verticalAlignment: Text.AlignVCenter
+        }
+        delegate: ItemDelegate {
+            id: option
+            required property var modelData
+            width: control.width
+            highlighted: control.highlightedIndex === index
+            required property int index
+            contentItem: Label {
+                text: option.modelData.name
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
+    }
+    component ColorField: TextField {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 64
+        Material.roundedScale: theme.radius
+        selectByMouse: true
+        onAccepted: win.applyLighting()
+    }
+    component RgbField: ColorField {
+        inputMethodHints: Qt.ImhDigitsOnly
+        maximumLength: 3
+        validator: IntValidator { bottom: 0; top: 255 }
+        text: "255"
+        onTextEdited: win.updateRgb()
+    }
 
-    ScrollView {
+    RowLayout {
         anchors.fill: parent
-        contentWidth: availableWidth
-        clip: true
+        spacing: 0
         LayoutMirroring.enabled: win.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        ColumnLayout {
-            width: parent.width
-            spacing: 14
+        Rectangle {
+            Layout.fillHeight: true
+            Layout.preferredWidth: 194
+            color: win.panelColor
+            border.color: win.lineColor
 
             ColumnLayout {
-                Layout.fillWidth: true
-                Layout.margins: 24
-                spacing: 16
+                anchors.fill: parent
+                anchors.margins: 19
+                spacing: 11
 
                 ColumnLayout {
                     spacing: 3
-                    Label {
-                        text: "Cooler"
-                        font.pixelSize: 32
-                        font.bold: true
-                    }
-                    Label {
-                        text: "Corsair iCUE LINK"
-                        color: Qt.alpha(theme.foreground, 0.78)
-                    }
+                    Heading { text: "Cooler"; font.pixelSize: 27 }
+                    Caption { text: "Corsair iCUE LINK" }
                 }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Repeater {
-                        model: [
-                            { title: qsTr("CPU temperature"), reading: win.temperature(backend.cpu) },
-                            { title: qsTr("Coolant temperature"), reading: win.temperature(win.aio.temperature) },
-                            { title: qsTr("Speed"), reading: win.channel.rpm > 0
-                                ? win.channel.rpm.toLocaleString(Qt.locale(translator.language), "f", 0) + " RPM" : "—" }
-                        ]
-                        delegate: Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: 86
-                            radius: theme.radius
-                            color: Qt.alpha(theme.accent, 0.09)
-                            border.color: Qt.alpha(theme.accent, 0.20)
-                            ColumnLayout {
-                                anchors.fill: parent
-                                anchors.margins: 12
-                                Label { text: modelData.title; Layout.fillWidth: true; wrapMode: Text.Wrap }
-                                Label { text: modelData.reading; font.pixelSize: 23; font.bold: true }
-                            }
-                        }
-                    }
-                }
+                Item { Layout.preferredHeight: 10 }
 
-                Heading { text: qsTr("Cooler channel") }
-                ComboBox {
-                    id: selector
-                    Layout.fillWidth: true
-                    Material.roundedScale: theme.radius
-                    enabled: count > 0
-                    model: win.channels.map(channel => qsTr("Hub %1 · Channel %2 · %3").arg(channel.hub).arg(channel.id).arg(channel.name))
-                    currentIndex: count > 0 ? Math.min(win.selected, count - 1) : -1
-                    displayText: count > 0 ? currentText : qsTr("No channels available")
-                    delegate: ItemDelegate {
-                        id: channelOption
+                Repeater {
+                    model: [qsTr("Lighting"), qsTr("Cooling"), qsTr("LCD")]
+                    delegate: Button {
+                        id: navigation
+                        required property int index
                         required property string modelData
-                        width: selector.width
+                        Layout.fillWidth: true
+                        implicitHeight: 42
                         text: modelData
-                        contentItem: Label { text: channelOption.text; textFormat: Text.PlainText; elide: Text.ElideRight }
-                    }
-                    contentItem: Label {
-                        text: selector.displayText
-                        textFormat: Text.PlainText
-                        leftPadding: 12
-                        rightPadding: 28
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
-                    }
-                    onActivated: index => win.selected = index
-                }
-
-                Label {
-                    objectName: "status"
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
-                    text: {
-                        switch (backend.status) {
-                        case "checking": return qsTr("Connecting to the cooler hardware service…")
-                        case "offline": return qsTr("The hardware service is offline. CPU temperature comes from the system sensor.")
-                        case "empty": return qsTr("The hardware service found no controllable iCUE LINK channels.")
-                        case "applying": return qsTr("Applying setting…")
-                        case "applied": return qsTr("Setting applied.")
-                        case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
-                        case "picker": return qsTr("The system file picker could not open.")
-                        case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
+                        onClicked: win.section = index
+                        background: Rectangle {
+                            radius: theme.radius
+                            color: win.section === navigation.index ? Qt.alpha(theme.accent, 0.15)
+                                : navigation.hovered ? Qt.alpha(theme.foreground, 0.06) : "transparent"
+                            border.color: navigation.visualFocus ? theme.accent : "transparent"
                         }
-                        return ""
+                        contentItem: Label {
+                            text: navigation.text
+                            textFormat: Text.PlainText
+                            color: win.section === navigation.index ? theme.accent : theme.foreground
+                            font.bold: win.section === navigation.index
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignLeft
+                            padding: 10
+                        }
                     }
-                    visible: text.length > 0
                 }
 
-                TabBar {
-                    id: controls
-                    Layout.fillWidth: true
-                    TabButton { text: qsTr("Cooling") }
-                    TabButton { text: qsTr("Lighting") }
-                    TabButton { text: qsTr("LCD") }
-                }
+                Item { Layout.fillHeight: true }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: win.lineColor }
+                Caption { text: qsTr("CPU temperature") }
+                Heading { text: win.temperature(backend.cpu); font.pixelSize: 23 }
+                Caption { text: qsTr("Coolant temperature") }
+                Heading { text: win.temperature(win.lcd.temperature); font.pixelSize: 23 }
+            }
+        }
+
+        ScrollView {
+            id: content
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: availableWidth
+            clip: true
+
+            ColumnLayout {
+                width: content.availableWidth
+                spacing: 0
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 10
-                    visible: controls.currentIndex === 0
-                    Heading { text: qsTr("Fan curve") }
-                    RowLayout {
+                    Layout.margins: 26
+                    spacing: 14
+
+                    Heading {
+                        font.pixelSize: 30
+                        text: [qsTr("Lighting"), qsTr("Cooling"), qsTr("LCD display")][win.section]
+                    }
+
+                    Label {
+                        objectName: "status"
                         Layout.fillWidth: true
-                        enabled: !!win.channel.fan && !backend.busy
-                        Repeater {
-                            model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
-                            delegate: Action {
-                                required property int index
-                                required property string modelData
-                                text: modelData
-                                flat: win.channel.profile !== ["Quiet", "Normal", "Performance"][index]
-                                onClicked: backend.preset(selector.currentIndex, index)
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        color: backend.status === "applied" ? theme.accent : win.mutedColor
+                        text: {
+                            switch (backend.status) {
+                            case "checking": return qsTr("Connecting to the cooler hardware service…")
+                            case "offline": return qsTr("The hardware service is offline. CPU temperature comes from the system sensor.")
+                            case "empty": return qsTr("The hardware service found no controllable iCUE LINK channels.")
+                            case "applying": return qsTr("Applying setting…")
+                            case "applied": return qsTr("Setting applied.")
+                            case "partial": return qsTr("Some lights updated. Apply again to retry.")
+                            case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
+                            case "picker": return qsTr("The system file picker could not open.")
+                            case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
+                            }
+                            return ""
+                        }
+                        visible: text.length > 0
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        visible: win.section === 0
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 14
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Caption { text: qsTr("Apply to") }
+                                Picker {
+                                    id: lightingTargetPicker
+                                    property bool initialized: false
+                                    textRole: "name"
+                                    model: [{ key: "fans", name: qsTr("All fans") }].concat(win.lightingChannels.map(channel => ({
+                                        key: channel.key, name: win.channelName(channel)
+                                    })))
+                                    currentIndex: Math.max(0, model.findIndex(item => item.key === win.lightingTarget))
+                                    enabled: win.lightingChannels.length > 0 && !backend.busy
+                                    onActivated: index => win.selectTarget(model[index].key)
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Caption { text: qsTr("Effect") }
+                                Picker {
+                                    textRole: "name"
+                                    model: win.effectOptions
+                                    currentIndex: model.findIndex(item => item.id === win.effectId)
+                                    displayText: count > 0 ? currentText : qsTr("No effects available")
+                                    enabled: count > 0 && !backend.busy
+                                    onActivated: index => win.effectId = model[index].id
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: colorControls.implicitHeight + 32
+                            radius: theme.radius
+                            color: win.panelColor
+                            border.color: win.lineColor
+                            visible: win.effectId === "static"
+
+                            ColumnLayout {
+                                id: colorControls
+                                anchors.fill: parent
+                                anchors.margins: 16
+                                spacing: 12
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 86
+                                    radius: theme.radius
+                                    color: win.draftColor
+                                    border.color: win.lineColor
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: win.draftColor.toString().toUpperCase()
+                                        color: (0.2126 * win.draftColor.r + 0.7152 * win.draftColor.g + 0.0722 * win.draftColor.b) > 0.55 ? "#171717" : "#ffffff"
+                                        font.family: "monospace"
+                                        font.pixelSize: 21
+                                        font.bold: true
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.preferredWidth: 125
+                                        spacing: 4
+                                        Caption { text: qsTr("Hex") }
+                                        ColorField {
+                                            id: hexField
+                                            objectName: "hexField"
+                                            Accessible.name: qsTr("Hex")
+                                            text: "#ffffff"
+                                            maximumLength: 7
+                                            validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
+                                            onTextEdited: if (acceptableInput) win.setColor(text, "hex")
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Caption { text: qsTr("Red") }
+                                        RgbField { id: redField; objectName: "redField"; Accessible.name: qsTr("Red") }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Caption { text: qsTr("Green") }
+                                        RgbField { id: greenField; objectName: "greenField"; Accessible.name: qsTr("Green") }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+                                        Caption { text: qsTr("Blue") }
+                                        RgbField { id: blueField; objectName: "blueField"; Accessible.name: qsTr("Blue") }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    Repeater {
+                                        model: ["#ffffff", "#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7"]
+                                        delegate: Action {
+                                            id: swatch
+                                            required property string modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 30
+                                            Accessible.name: qsTr("Color %1").arg(modelData)
+                                            onClicked: win.setColor(modelData, "")
+                                            background: Rectangle {
+                                                color: swatch.modelData
+                                                radius: Math.min(4, theme.radius)
+                                                border.width: swatch.activeFocus || swatch.modelData === win.draftColor.toString() ? 2 : 1
+                                                border.color: win.lineColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Action {
+                            id: applyButton
+                            Layout.alignment: Qt.AlignTrailing
+                            text: qsTr("Apply lighting")
+                            enabled: !backend.busy && win.supportedEffects.includes(win.effectId)
+                                && (win.effectId !== "static" || (hexField.acceptableInput && redField.acceptableInput
+                                    && greenField.acceptableInput && blueField.acceptableInput))
+                            onClicked: win.applyLighting()
+                            background: Rectangle {
+                                radius: theme.radius
+                                color: applyButton.enabled ? theme.accent : win.panelColor
+                                opacity: applyButton.down ? 0.82 : 1
+                                border.color: applyButton.visualFocus ? theme.foreground : win.lineColor
+                            }
+                            contentItem: Label {
+                                text: applyButton.text
+                                color: applyButton.enabled ? theme.accentForeground : win.mutedColor
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.bold: true
                             }
                         }
                     }
 
-                    RowLayout {
-                        enabled: !!win.channel.fan && !backend.busy
-                        Action { text: qsTr("Fixed speed"); onClicked: win.editFan(true) }
-                        Action { text: qsTr("Custom curve"); onClicked: win.editFan(false) }
-                    }
-                    Label {
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        text: qsTr("Select a fan channel to adjust its speed or curve.")
-                        wrapMode: Text.Wrap
-                        visible: !win.channel.fan
-                    }
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    visible: controls.currentIndex === 1
-                    Heading { text: qsTr("Lighting") }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        ComboBox {
-                            Material.roundedScale: theme.radius
-                            enabled: !!win.channel.rgb && !backend.busy
-                            displayText: qsTr("LED effect")
-                            Layout.preferredWidth: 190
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            model: [qsTr("Off"), qsTr("Solid"), qsTr("Rainbow")]
-                            onActivated: index => backend.lighting(selector.currentIndex, index)
+                        spacing: 13
+                        visible: win.section === 1
+                        Caption { text: qsTr("Fan channel") }
+                        Picker {
+                            textRole: "name"
+                            model: win.fans.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
+                            currentIndex: model.findIndex(item => item.key === win.fan.key)
+                            displayText: count > 0 ? currentText : qsTr("No channels available")
+                            enabled: count > 0
+                            onActivated: index => win.fanKey = model[index].key
                         }
-                        Action { text: qsTr("LED colors"); enabled: !!win.channel.rgb && !backend.busy; onClicked: win.chooseLedColor() }
+                        Caption {
+                            text: win.fan.rpm >= 0
+                                  ? qsTr("%1 RPM").arg(win.fan.rpm.toLocaleString(Qt.locale(translator.language), "f", 0))
+                                  : "—"
+                        }
+                        Heading { text: qsTr("Fan curve") }
+                        RowLayout {
+                            enabled: win.fanIndex >= 0 && !backend.busy
+                            Repeater {
+                                model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
+                                delegate: Action {
+                                    required property int index
+                                    required property string modelData
+                                    text: modelData
+                                    flat: win.fan.profile !== ["Quiet", "Normal", "Performance"][index]
+                                    onClicked: backend.preset(win.fanIndex, index)
+                                }
+                            }
+                        }
+                        RowLayout {
+                            enabled: win.fanIndex >= 0 && !backend.busy
+                            Action { text: qsTr("Fixed speed"); onClicked: win.editFan(true) }
+                            Action { text: qsTr("Custom curve"); onClicked: win.editFan(false) }
+                        }
                     }
-                }
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    visible: controls.currentIndex === 2
-                    Heading { text: qsTr("LCD display") }
-                    RowLayout {
-                        ComboBox {
-                            Material.roundedScale: theme.radius
-                            enabled: !!win.channel.lcd && !backend.busy
-                            displayText: qsTr("LCD display")
-                            Layout.preferredWidth: 230
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            model: [qsTr("Coolant temperature"), qsTr("CPU temperature"), qsTr("GPU temperature"), qsTr("Combined"), qsTr("Clock")]
-                            onActivated: index => backend.display(selector.currentIndex, [0, 2, 3, 4, 9][index])
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 13
+                        visible: win.section === 2
+                        Caption { text: qsTr("LCD channel") }
+                        Picker {
+                            textRole: "name"
+                            model: win.displays.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
+                            currentIndex: model.findIndex(item => item.key === win.lcd.key)
+                            displayText: count > 0 ? currentText : qsTr("No channels available")
+                            enabled: count > 0
+                            onActivated: index => win.lcdKey = model[index].key
+                        }
+                        Picker {
+                            textRole: "name"
+                            enabled: win.lcdIndex >= 0 && !backend.busy
+                            displayText: qsTr("Choose display mode")
+                            model: [
+                                { id: 0, name: qsTr("Coolant temperature") }, { id: 2, name: qsTr("CPU temperature") },
+                                { id: 3, name: qsTr("GPU temperature") }, { id: 4, name: qsTr("Combined") },
+                                { id: 9, name: qsTr("Clock") }
+                            ]
+                            onActivated: index => backend.display(win.lcdIndex, model[index].id)
                         }
 
-                        Action { text: qsTr("Choose LCD image"); enabled: !!win.channel.lcd && !backend.busy; onClicked: backend.chooseLcdImage(selector.currentIndex) }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: qsTr("Select the cooler’s LCD channel to change the display.")
-                        wrapMode: Text.Wrap
-                        visible: !win.channel.lcd
+                        Action {
+                            text: qsTr("Choose LCD image")
+                            enabled: win.lcdIndex >= 0 && !backend.busy
+                            onClicked: backend.chooseLcdImage(win.lcdIndex)
+                        }
                     }
                 }
             }
@@ -309,90 +563,8 @@ ApplicationWindow {
                     text: qsTr("Apply")
                     enabled: !backend.busy
                     onClicked: {
-                        backend.fanSettings(selector.currentIndex, fanEditor.fixed, slowSpeed.value, mediumSpeed.value, highSpeed.value)
+                        backend.fanSettings(win.fanIndex, fanEditor.fixed, slowSpeed.value, mediumSpeed.value, highSpeed.value)
                         fanEditor.close()
-                    }
-                }
-            }
-        }
-    }
-
-    Popup {
-        id: ledColor
-        anchors.centerIn: Overlay.overlay
-        modal: true
-        focus: true
-        padding: 24
-        onOpened: { ledHex.forceActiveFocus(); ledHex.selectAll() }
-        background: Rectangle {
-            color: theme.background
-            border.color: theme.accent
-            radius: theme.radius
-        }
-        contentItem: ColumnLayout {
-            implicitWidth: 340
-            spacing: 12
-            LayoutMirroring.enabled: win.rightToLeft
-            LayoutMirroring.childrenInherit: true
-            Heading { text: qsTr("LED colors") }
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: qsTr("Set a solid color for the selected channel.")
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                TextField {
-                    id: ledHex
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("Hex color")
-                    Material.roundedScale: theme.radius
-                    validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
-                    selectByMouse: true
-                    onAccepted: applyColor.clicked()
-                }
-                Rectangle {
-                    Layout.preferredWidth: 42
-                    Layout.preferredHeight: 36
-                    color: ledHex.acceptableInput ? ledHex.text : theme.background
-                    border.color: theme.foreground
-                    radius: Math.min(4, theme.radius)
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Repeater {
-                    model: ["#ffffff", "#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7"]
-                    delegate: Action {
-                        id: swatch
-                        required property string modelData
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 38
-                        Layout.preferredHeight: 36
-                        Accessible.name: qsTr("Color %1").arg(modelData)
-                        onClicked: ledHex.text = modelData
-                        background: Rectangle {
-                            color: swatch.modelData
-                            radius: Math.min(4, theme.radius)
-                            border.width: swatch.activeFocus || swatch.modelData === ledHex.text.toLowerCase() ? 3 : 1
-                            border.color: theme.foreground
-                        }
-                    }
-                }
-            }
-            RowLayout {
-                Layout.alignment: Qt.AlignTrailing
-                Action { text: qsTr("Cancel"); onClicked: ledColor.close() }
-                Action {
-                    id: applyColor
-                    text: qsTr("Apply")
-                    enabled: ledHex.acceptableInput && !backend.busy
-                    onClicked: {
-                        if (enabled) {
-                            backend.solidColor(selector.currentIndex, ledHex.text)
-                            ledColor.close()
-                        }
                     }
                 }
             }
@@ -416,7 +588,7 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             Heading { text: qsTr("Keyboard shortcuts") }
             Label { text: qsTr("%1 · Edit fan curve").arg("C") }
-            Label { text: qsTr("%1 · LED colors").arg("L") }
+            Label { text: qsTr("%1 · Open lighting").arg("L") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }
             Label { text: qsTr("%1 · Close window").arg("Q") }

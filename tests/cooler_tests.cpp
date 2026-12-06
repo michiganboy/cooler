@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -10,6 +11,8 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRegularExpression>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -168,6 +171,81 @@ class CoolerTests : public QObject {
 
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
+
+    void lightingSpansOnlyFansOnBothHubs() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QList<QPair<QByteArray, QJsonObject>> writes;
+        auto hub = [](const QJsonObject &channels, const QJsonArray &modes, const QJsonObject &profiles) {
+            return QJsonObject{{"Product", "iCUE LINK System Hub"}, {"GetDevice", QJsonObject{
+                {"devices", channels}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
+            }}};
+        };
+        const QJsonObject profiles{{"static", QJsonObject()}, {"wave", QJsonObject()},
+                                   {"liquid-temperature", QJsonObject()}};
+        const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}};
+        const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}};
+        const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"rgb", "static"}};
+        const auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
+            {"HubOne", hub({{"1", first}}, {"static", "wave", "liquid-temperature"}, profiles)},
+            {"HubTwo", hub({{"1", pump}, {"2", second}}, {"static", "wave", "liquid-temperature"}, profiles)}
+        }}}).toJson(QJsonDocument::Compact);
+        connect(&server, &QTcpServer::newConnection, this, [&] {
+            auto *socket = server.nextPendingConnection();
+            connect(socket, &QTcpSocket::readyRead, socket, [&, socket, request = QByteArray()]() mutable {
+                request += socket->readAll();
+                const auto split = request.indexOf("\r\n\r\n");
+                if (split < 0)
+                    return;
+                int length = 0;
+                for (const auto &header : request.left(split).split('\n')) {
+                    if (header.toLower().startsWith("content-length:"))
+                        length = header.mid(15).trimmed().toInt();
+                }
+                if (request.size() < split + 4 + length)
+                    return;
+
+                const QByteArray path = request.split(' ').value(1);
+                const QByteArray body = path == "/api/devices/" ? devices : QByteArray("{\"status\":1}");
+                if (path != "/api/devices/")
+                    writes.append({path, QJsonDocument::fromJson(request.mid(split + 4, length)).object()});
+                socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
+                              + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                socket->disconnectFromHost();
+            });
+        });
+
+        Backend backend(QUrl(QString("http://127.0.0.1:%1").arg(server.serverPort())));
+        backend.refresh();
+        QTRY_COMPARE(backend.channels().size(), 3);
+        QCOMPARE(backend.lightingEffects("fans"), QStringList({"static", "wave"}));
+        QVERIFY(backend.lightingEffects("HubTwo/1").contains("liquid-temperature"));
+
+        backend.lighting("fans", "wave", {});
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 2);
+        QCOMPARE(writes.at(0).first, "/api/color");
+        QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubOne");
+        QCOMPARE(writes.at(0).second.value("channelIds").toArray(), QJsonArray({1}));
+        QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({2}));
+
+        writes.clear();
+        backend.lighting("fans", "static", "#017fdd");
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 3);
+        const QJsonObject expectedColor{{"red", 1}, {"green", 127}, {"blue", 221}};
+        QCOMPARE(writes.at(0).first, "/api/color/setOverride");
+        QCOMPARE(writes.at(0).second.value("startColor").toObject(), expectedColor);
+        QCOMPARE(writes.at(1).first, "/api/color/setOverride");
+        QCOMPARE(writes.at(1).second.value("channelId").toInt(), 2);
+        QCOMPARE(writes.at(1).second.value("startColor").toObject(), expectedColor);
+        QCOMPARE(writes.at(2).first, "/api/color");
+        QCOMPARE(writes.at(2).second.value("profile").toString(), "static");
+        QCOMPARE(writes.at(2).second.value("channelId").toInt(), 2);
+    }
 
     void readsCpuPackageTemperature() {
         QTemporaryDir dir;
@@ -377,7 +455,7 @@ private slots:
         Translator translator(dir.path() + "/language");
         QCoreApplication::installTranslator(&translator);
         Theme theme(dir.path());
-        Backend backend;
+        Backend backend(QUrl("http://127.0.0.1:1"));
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -404,6 +482,24 @@ private slots:
         // A Material popup animates out: `opened` drops at once, `visible` after.
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        auto *hex = item(window->contentItem(), "hexField");
+        auto *red = item(window->contentItem(), "redField");
+        auto *green = item(window->contentItem(), "greenField");
+        auto *blue = item(window->contentItem(), "blueField");
+        QVERIFY(hex && red && green && blue);
+        hex->setProperty("text", "#127f3");
+        hex->setProperty("cursorPosition", 6);
+        hex->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_4);
+        QCOMPARE(red->property("text").toString(), QString("18"));
+        QCOMPARE(green->property("text").toString(), QString("127"));
+        QCOMPARE(blue->property("text").toString(), QString("52"));
+
+        red->forceActiveFocus();
+        QTest::keyClick(window, Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(window, Qt::Key_3);
+        QCOMPARE(hex->property("text").toString(), QString("#037f34"));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

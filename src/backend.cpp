@@ -12,17 +12,18 @@
 #include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRegularExpression>
+#include <algorithm>
 
 namespace {
-const QString origin = QStringLiteral("http://127.0.0.1:27003");
-
 QByteArray read(const QString &path) {
     QFile file(path);
     return file.open(QIODevice::ReadOnly) ? file.read(64).trimmed() : QByteArray();
 }
 
-QNetworkRequest request(const QString &path) {
-    QNetworkRequest result(QUrl(origin + path));
+QNetworkRequest request(const QUrl &engineUrl, const QString &path) {
+    QUrl url(engineUrl);
+    url.setPath(path);
+    QNetworkRequest result(url);
     result.setTransferTimeout(2000);
     result.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     result.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -43,7 +44,10 @@ void bound(QNetworkReply *reply) {
 }
 }
 
-Backend::Backend(QObject *parent) : QObject(parent), m_status("checking") {
+Backend::Backend(QObject *parent) : Backend(QUrl(QStringLiteral("http://127.0.0.1:27003")), parent) {}
+
+Backend::Backend(const QUrl &engineUrl, QObject *parent)
+    : QObject(parent), m_engineUrl(engineUrl), m_status("checking") {
     m_network.setProxy(QNetworkProxy::NoProxy);
     connect(&m_picker, &PortalFilePicker::openSelected, this, &Backend::uploadLcdImage);
     connect(&m_picker, &PortalFilePicker::failed, this, [this] {
@@ -83,7 +87,7 @@ void Backend::refresh() {
     m_cpu = readCpu("/sys/class/hwmon");
     m_busy = true;
     emit changed();
-    auto *reply = m_network.get(request("/api/devices/"));
+    auto *reply = m_network.get(request(m_engineUrl, "/api/devices/"));
     bound(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         const bool success = reply->error() == QNetworkReply::NoError;
@@ -93,7 +97,7 @@ void Backend::refresh() {
             m_status = "offline";
         else if (m_channels.isEmpty())
             m_status = "empty";
-        else if (m_status != "applied" && m_status != "failed")
+        else if (m_status != "applied" && m_status != "failed" && m_status != "partial")
             m_status.clear();
         m_busy = false;
         emit changed();
@@ -110,7 +114,21 @@ void Backend::loadChannels(const QJsonObject &devices) {
             || !serialPattern.match(hub.key()).hasMatch())
             continue;
         ++hubNumber;
-        const auto entries = device.value("GetDevice").toObject().value("devices").toObject();
+        const auto hubData = device.value("GetDevice").toObject();
+        const auto entries = hubData.value("devices").toObject();
+        const auto profiles = hubData.value("Rgb").toObject().value("profiles").toObject();
+        const bool hasPump = std::any_of(entries.begin(), entries.end(), [](const QJsonValue &entry) {
+            return entry.toObject().value("AIO").toBool();
+        });
+        QStringList effects;
+        for (const auto &mode : hubData.value("RGBModes").toArray()) {
+            const auto name = mode.toString();
+            // Per-LED and external probe profiles require setup beyond the effect itself.
+            if (name.isEmpty() || !profiles.contains(name) || name == "led" || name == "probe-temperature"
+                || (name == "liquid-temperature" && !hasPump))
+                continue;
+            effects.append(name);
+        }
         for (const auto &entry : entries) {
             const auto item = entry.toObject();
             const int id = item.value("channelId").toInt(-1);
@@ -129,6 +147,8 @@ void Backend::loadChannels(const QJsonObject &devices) {
                                startColor.value("blue").toInt());
             channels.append(QVariantMap{
                 {"color", override.value("Enabled").toBool() && color.isValid() ? color.name() : QString("#ffffff")},
+                {"key", hub.key() + "/" + QString::number(id)}, {"effects", effects},
+                {"override", override.toVariantMap()},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
                 {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},
@@ -140,23 +160,14 @@ void Backend::loadChannels(const QJsonObject &devices) {
     m_channels = channels;
 }
 
-void Backend::apply(int channel, const QString &path, QJsonObject values, bool selectStatic) {
+void Backend::apply(int channel, const QString &path, QJsonObject values) {
     if (m_busy || channel < 0 || channel >= m_channels.size())
         return;
     const auto target = m_channels.at(channel).toMap();
     values.insert("deviceId", target.value("device").toString());
     values.insert("channelId", target.value("id").toInt());
     startChange();
-    sendJson(path, values, [this, selectStatic, values](bool applied) {
-        if (!applied || !selectStatic) {
-            finishChange(applied);
-            return;
-        }
-
-        const QJsonObject profile{{"deviceId", values.value("deviceId")},
-                                  {"channelId", values.value("channelId")}, {"profile", "static"}};
-        sendJson("/api/color", profile, [this](bool ok) { finishChange(ok); });
-    });
+    sendJson(path, values, [this](bool ok) { finishChange(ok); });
 }
 
 void Backend::startChange() {
@@ -168,7 +179,7 @@ void Backend::startChange() {
 
 void Backend::sendJson(const QString &path, const QJsonObject &body,
                        std::function<void(bool)> done, const QByteArray &verb) {
-    auto *reply = m_network.sendCustomRequest(request(path), verb, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    auto *reply = m_network.sendCustomRequest(request(m_engineUrl, path), verb, QJsonDocument(body).toJson(QJsonDocument::Compact));
     bound(reply);
     connect(reply, &QNetworkReply::finished, this, [reply, done = std::move(done)] {
         const bool ok = reply->error() == QNetworkReply::NoError;
@@ -176,24 +187,97 @@ void Backend::sendJson(const QString &path, const QJsonObject &body,
     });
 }
 
-void Backend::finishChange(bool success) {
-    m_status = success ? "applied" : "failed";
+void Backend::finishChange(bool success, bool partial) {
+    m_status = partial ? "partial" : success ? "applied" : "failed";
     m_busy = false;
     m_change.reset();
     refresh();
 }
 
-void Backend::solidColor(int channel, const QString &hex) {
-    static const QRegularExpression pattern("^#[0-9a-fA-F]{6}$");
-    const auto target = m_channels.value(channel).toMap();
-    if (!target.value("rgb").toBool() || !pattern.match(hex).hasMatch())
+QList<QVariantMap> Backend::lightingTargets(const QString &target) const {
+    QList<QVariantMap> targets;
+    for (const auto &channel : m_channels) {
+        const auto item = channel.toMap();
+        if (item.value("rgb").toBool() && (target == "fans" ? item.value("fan").toBool() : item.value("key") == target))
+            targets.append(item);
+    }
+    return targets;
+}
+
+QStringList Backend::lightingEffects(const QString &target) const {
+    const auto targets = lightingTargets(target);
+    if (targets.isEmpty())
+        return {};
+
+    auto effects = targets.first().value("effects").toStringList();
+    for (const auto &item : targets) {
+        const auto supported = item.value("effects").toStringList();
+        effects.removeIf([&](const QString &effect) { return !supported.contains(effect); });
+    }
+    return effects;
+}
+
+void Backend::lighting(const QString &target, const QString &effect, const QString &hex) {
+    const auto targets = lightingTargets(target);
+    if (m_busy || !lightingEffects(target).contains(effect))
         return;
 
-    const QColor color = QColor::fromString(hex);
-    const QJsonObject rgb{{"red", color.red()}, {"green", color.green()}, {"blue", color.blue()}};
-    apply(channel, "/api/color/setOverride",
-          {{"subDeviceId", 0}, {"enabled", true}, {"startColor", rgb}, {"middleColor", rgb},
-           {"endColor", rgb}, {"speed", 1}}, target.value("effect").toString() != "static");
+    const bool solid = effect == "static";
+    static const QRegularExpression pattern("^#[0-9a-fA-F]{6}$");
+    if (solid && !pattern.match(hex).hasMatch())
+        return;
+    const QColor color = solid ? QColor::fromString(hex) : QColor();
+    QMap<QString, QJsonArray> hubs;
+    QList<QJsonObject> pending;
+    for (const auto &channel : targets) {
+        const auto device = channel.value("device").toString();
+        const auto id = channel.value("id").toInt();
+        if (solid) {
+            const QJsonObject rgb{{"red", color.red()}, {"green", color.green()}, {"blue", color.blue()}};
+            const bool selectStatic = channel.value("effect").toString() != "static";
+            pending.append({{"deviceId", device}, {"channelId", id}, {"subDeviceId", 0},
+                            {"enabled", true}, {"startColor", rgb}, {"middleColor", rgb},
+                            {"endColor", rgb}, {"speed", 1}, {"selectStatic", selectStatic}});
+        } else {
+            const auto previous = QJsonObject::fromVariantMap(channel.value("override").toMap());
+            if (effect != "off" && previous.value("Enabled").toBool()) {
+                // A solid override would otherwise replace an animation's palette.
+                pending.append({{"deviceId", device}, {"channelId", id}, {"subDeviceId", 0},
+                                {"enabled", false}, {"startColor", previous.value("RGBStartColor")},
+                                {"middleColor", previous.value("RGBMiddleColor")}, {"endColor", previous.value("RGBEndColor")},
+                                {"speed", previous.value("RgbModeSpeed")}});
+            }
+            hubs[device].append(id);
+        }
+    }
+    for (auto hub = hubs.cbegin(); hub != hubs.cend(); ++hub)
+        pending.append({{"deviceId", hub.key()}, {"channelIds", hub.value()}, {"profile", effect}});
+
+    startChange();
+    applyLighting(std::move(pending), 0, 0);
+}
+
+void Backend::applyLighting(QList<QJsonObject> pending, int completed, int failed) {
+    if (pending.isEmpty()) {
+        finishChange(failed == 0, completed > 0 && failed > 0);
+        return;
+    }
+
+    auto command = pending.takeFirst();
+    const bool override = command.contains("startColor");
+    const bool selectStatic = command.take("selectStatic").toBool();
+    auto next = [this, pending = std::move(pending), completed, failed](bool saved) mutable {
+        applyLighting(std::move(pending), completed + (saved ? 1 : 0), failed + (saved ? 0 : 1));
+    };
+    const QJsonObject profile{{"deviceId", command.value("deviceId")},
+                              {"channelId", command.value("channelId")}, {"profile", "static"}};
+    sendJson(override ? "/api/color/setOverride" : "/api/color", command,
+             [this, next = std::move(next), profile, selectStatic](bool saved) mutable {
+        if (saved && selectStatic)
+            sendJson("/api/color", profile, std::move(next));
+        else
+            next(saved);
+    });
 }
 
 void Backend::preset(int channel, int presetIndex) {
@@ -201,13 +285,6 @@ void Backend::preset(int channel, int presetIndex) {
     if (presetIndex >= 0 && presetIndex < profiles.size()
         && m_channels.value(channel).toMap().value("fan").toBool())
         apply(channel, "/api/speed", {{"profile", profiles.at(presetIndex)}});
-}
-
-void Backend::lighting(int channel, int effect) {
-    static const QStringList profiles{"off", "static", "rainbow"};
-    if (effect >= 0 && effect < profiles.size()
-        && m_channels.value(channel).toMap().value("rgb").toBool())
-        apply(channel, "/api/color", {{"profile", profiles.at(effect)}});
 }
 
 void Backend::display(int channel, int mode) {
@@ -288,7 +365,7 @@ void Backend::uploadLcdImage(const QUrl &url) {
     multi->append(part);
 
     startChange();
-    auto upload = request("/api/lcd/upload");
+    auto upload = request(m_engineUrl, "/api/lcd/upload");
     upload.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
     upload.setTransferTimeout(15000);
     auto *reply = m_network.post(upload, multi.release());

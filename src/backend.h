@@ -19,6 +19,7 @@ class Backend : public QObject {
 
 public:
     explicit Backend(QObject *parent = nullptr);
+    explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr);
     double cpu() const { return m_cpu; }
     QVariantList channels() const { return m_channels; }
     QString status() const { return m_status; }
@@ -26,8 +27,8 @@ public:
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void preset(int channel, int preset);
-    Q_INVOKABLE void solidColor(int channel, const QString &hex);
-    Q_INVOKABLE void lighting(int channel, int effect);
+    Q_INVOKABLE QStringList lightingEffects(const QString &target) const;
+    Q_INVOKABLE void lighting(const QString &target, const QString &effect, const QString &hex);
     Q_INVOKABLE void display(int channel, int mode);
     Q_INVOKABLE void fanSettings(int channel, bool fixed, int low, int medium, int high);
     Q_INVOKABLE void chooseLcdImage(int channel);
@@ -36,8 +37,10 @@ signals:
     void changed();
 
 private:
-    void apply(int channel, const QString &path, QJsonObject values, bool selectStatic = false);
-    void finishChange(bool success);
+    void apply(int channel, const QString &path, QJsonObject values);
+    QList<QVariantMap> lightingTargets(const QString &target) const;
+    void applyLighting(QList<QJsonObject> pending, int completed, int failed);
+    void finishChange(bool success, bool partial = false);
     void startChange();
     void sendJson(const QString &path, const QJsonObject &body,
                   std::function<void(bool)> done, const QByteArray &verb = "POST");
@@ -46,6 +49,7 @@ private:
     QVariantMap m_imageTarget;
     std::unique_ptr<QEventLoopLocker> m_change;
     void loadChannels(const QJsonObject &devices);
+    const QUrl m_engineUrl;
     QNetworkAccessManager m_network;
     QVariantList m_channels;
     double m_cpu = -1;
