@@ -1,5 +1,7 @@
 # Cooler
 
+![Cooler wordmark](share/cooler-wordmark.svg)
+
 ![Cooler lighting tab on Omarchy](share/screenshots/lighting.png)
 
 Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through a bundled hardware engine based on OpenLinkHub 0.9.6. Click the temperature in the Omarchy top bar or open **Cooler** from Super+Space.

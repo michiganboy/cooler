@@ -571,7 +571,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Caption {
                         Layout.fillWidth: true
-                        text: gpuPreview.channel?.name || ""
+                        text: "GPU"
                         wrapMode: Text.Wrap
                     }
                     RowLayout {
@@ -665,10 +665,14 @@ ApplicationWindow {
                 anchors.margins: 19
                 spacing: 11
 
-                ColumnLayout {
-                    spacing: 3
-                    Heading { text: "Cooler"; font.pixelSize: 27 }
-                    Caption { text: "Corsair iCUE LINK" }
+                Image {
+                    source: "qrc:/cooler-wordmark.svg"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 46
+                    fillMode: Image.PreserveAspectFit
+                    horizontalAlignment: Image.AlignLeft
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: "Cooler"
                 }
 
                 Item { Layout.preferredHeight: 10 }
