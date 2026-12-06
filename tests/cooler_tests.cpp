@@ -172,7 +172,7 @@ class CoolerTests : public QObject {
 private slots:
     void initTestCase() { QQuickStyle::setStyle("Material"); }
 
-    void lightingTargetsAllChannelsAndHubs() {
+    void targetsLightingAndCoolingAcrossHubs() {
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         QList<QPair<QByteArray, QJsonObject>> writes;
@@ -275,6 +275,30 @@ private slots:
         QCOMPARE(writes.at(3).first, "/api/color");
         QCOMPARE(writes.at(3).second.value("profile").toString(), "static");
         QCOMPARE(writes.at(3).second.value("channelId").toInt(), 2);
+
+        writes.clear();
+        backend.preset("all", 2);
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 2);
+        QCOMPARE(writes.at(0).first, "/api/speed");
+        QCOMPARE(writes.at(0).second.value("deviceId").toString(), "HubOne");
+        QCOMPARE(writes.at(0).second.value("channelIds").toArray(), QJsonArray({1}));
+        QCOMPARE(writes.at(1).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(1).second.value("channelIds").toArray(), QJsonArray({2}));
+        QCOMPARE(writes.at(1).second.value("profile").toString(), "Performance");
+
+        writes.clear();
+        backend.fanSettings("hub/HubTwo", true, 55, 0, 0);
+        QTRY_VERIFY(!backend.busy());
+        QCOMPARE(backend.status(), "applied");
+        QCOMPARE(writes.size(), 3);
+        QCOMPARE(writes.at(0).first, "/api/temperatures/new");
+        QCOMPARE(writes.at(1).first, "/api/temperatures/updateGraph");
+        QCOMPARE(writes.at(2).first, "/api/speed");
+        QCOMPARE(writes.at(2).second.value("deviceId").toString(), "HubTwo");
+        QCOMPARE(writes.at(2).second.value("channelIds").toArray(), QJsonArray({2}));
+        QCOMPARE(writes.at(2).second.value("profile").toString(), "CoolerFixed55");
 
         QTemporaryDir dir;
         Theme theme(dir.path());

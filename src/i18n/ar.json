@@ -35,7 +35,6 @@
   "Lighting": "الإضاءة",
   "Open": "فتح",
   "Open LCD Image": "افتح صورة للشاشة",
-  "Run this fan at a constant duty percentage.": "شغّل المروحة بنسبة تشغيل ثابتة.",
   "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.": "اضبط نسبة تشغيل المروحة عند ثلاث درجات حرارة للمعالج. تصل النسبة إلى 100٪ عند 85 °C.",
   "The system file picker could not open.": "تعذّر فتح منتقي ملفات النظام.",
   "Connecting to the cooler hardware service…": "جارٍ الاتصال بخدمة المبرّد…",
@@ -56,7 +55,6 @@
   "Color shift": "تبدّل الألوان",
   "Color warp": "تحوّل الألوان",
   "Effect": "تأثير",
-  "Fan channel": "قناة المروحة",
   "Flicker": "وميض",
   "Gradient": "تدرّج",
   "Green": "أخضر",
@@ -73,7 +71,6 @@
   "Rotator": "استدارة",
   "Sequential": "متتابع",
   "Solid color": "لون ثابت",
-  "Some lights updated. Apply again to retry.": "تم تحديث بعض الأضواء. اضغط تطبيق للمحاولة مرة أخرى.",
   "Spinner": "دوران",
   "Spiral rainbow": "قوس قزح حلزوني",
   "Storm": "عاصفة",
@@ -92,5 +89,13 @@
   "Current speed": "السرعة الحالية",
   "Temperature": "درجة الحرارة",
   "No curve data available.": "لا تتوفر بيانات المنحنى.",
-  "%1 · Open cooling": "%1 · افتح التبريد"
+  "%1 · Open cooling": "%1 · افتح التبريد",
+  "All fans": "كل المراوح",
+  "Hub %1 · All fans": "الموزّع %1 · كل المراوح",
+  "%1–%2 RPM": "%1–%2 RPM",
+  "Speed range": "نطاق السرعة",
+  "Mixed profiles": "ملفات تعريف مختلفة",
+  "Select a preset or set a curve to use one profile for this group.": "اختر إعدادًا مسبقًا أو اضبط منحنى لاستخدام ملف تعريف واحد للمجموعة.",
+  "Some channels updated. Apply again to retry.": "تم تحديث بعض القنوات. اضغط تطبيق للمحاولة مرة أخرى.",
+  "Run the selected fans at a constant duty percentage.": "شغّل المراوح المحددة بنسبة تشغيل ثابتة."
 }

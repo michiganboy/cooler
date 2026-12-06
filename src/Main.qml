@@ -32,32 +32,17 @@ ApplicationWindow {
     readonly property var fans: channels.filter(channel => channel.fan)
     readonly property var displays: channels.filter(channel => channel.lcd)
     readonly property var lightingChannels: channels.filter(channel => channel.rgb)
-    readonly property var lightingGroups: {
-        const entries = [{ key: "all", name: qsTr("All lighting"), kind: "group" }]
-        const hubs = new Map()
-        for (const channel of lightingChannels) {
-            if (!hubs.has(channel.device))
-                hubs.set(channel.device, [])
-            hubs.get(channel.device).push(channel)
-        }
-        for (const [device, members] of hubs) {
-            entries.push({ key: "hub/" + device, name: qsTr("Hub %1 · All lighting").arg(members[0].hub), kind: "group" })
-            for (const channel of members.sort((left, right) => left.id - right.id)) {
-                entries.push({
-                    key: channel.key,
-                    name: win.channelName(channel),
-                    menuName: qsTr("Channel %1 · %2").arg(channel.id).arg(channel.name),
-                    kind: "child"
-                })
-            }
-        }
-        return entries
-    }
-    readonly property var fan: fans.find(channel => channel.key === fanKey) || fans[0] || ({})
-    readonly property string visibleFanProfile: section === 1 ? fan.profile || "" : ""
+    readonly property var lightingGroups: groupedChannels(lightingChannels, qsTr("All lighting"), qsTr("Hub %1 · All lighting"))
+    readonly property var fanGroups: groupedChannels(fans, qsTr("All fans"), qsTr("Hub %1 · All fans"))
+    readonly property string fanTarget: fanKey || (fans[0] ? fans[0].key : "")
+    readonly property var selectedFans: fans.filter(channel => fanTarget === "all"
+        || fanTarget === "hub/" + channel.device || fanTarget === channel.key)
+    readonly property bool mixedFanProfiles: selectedFans.length > 1
+        && selectedFans.some(channel => channel.profile !== selectedFans[0].profile)
+    readonly property string fanProfile: selectedFans.length > 0 && !mixedFanProfiles ? selectedFans[0].profile : ""
+    readonly property string visibleFanProfile: section === 1 ? fanProfile : ""
     onVisibleFanProfileChanged: backend.loadFanCurve(visibleFanProfile)
     readonly property var lcd: displays.find(channel => channel.key === lcdKey) || displays[0] || ({})
-    readonly property int fanIndex: channels.findIndex(channel => channel.key === fan.key)
     readonly property int lcdIndex: channels.findIndex(channel => channel.key === lcd.key)
     readonly property var supportedEffects: channels.length ? backend.lightingEffects(lightingTarget) : []
     readonly property var effectOptions: [
@@ -86,6 +71,28 @@ ApplicationWindow {
 
     function temperature(value) {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
+    }
+
+    function groupedChannels(channels, allLabel, hubLabel) {
+        const entries = [{ key: "all", name: allLabel, kind: "group" }]
+        const hubs = new Map()
+        for (const channel of channels) {
+            if (!hubs.has(channel.device))
+                hubs.set(channel.device, [])
+            hubs.get(channel.device).push(channel)
+        }
+        for (const [device, members] of hubs) {
+            entries.push({ key: "hub/" + device, name: hubLabel.arg(members[0].hub), kind: "group" })
+            for (const channel of members.sort((left, right) => left.id - right.id)) {
+                entries.push({
+                    key: channel.key,
+                    name: win.channelName(channel),
+                    menuName: qsTr("Channel %1 · %2").arg(channel.id).arg(channel.name),
+                    kind: "child"
+                })
+            }
+        }
+        return entries
     }
 
     function channelName(channel) {
@@ -137,9 +144,22 @@ ApplicationWindow {
         }
     }
 
+    function fanSpeedText() {
+        const speeds = selectedFans.map(channel => channel.rpm).filter(rpm => rpm >= 0)
+        if (speeds.length === 0)
+            return "—"
+        const locale = Qt.locale(translator.language)
+        const low = Math.min(...speeds)
+        const high = Math.max(...speeds)
+        const formattedLow = low.toLocaleString(locale, "f", 0)
+        return low === high ? qsTr("%1 RPM").arg(formattedLow)
+            : qsTr("%1–%2 RPM").arg(formattedLow).arg(high.toLocaleString(locale, "f", 0))
+    }
+
     function editFan(fixed) {
         fanEditor.fixed = fixed
-        const profile = win.fan.profile || ""
+        fanEditor.target = win.fanTarget
+        const profile = win.fanProfile
         const fixedProfile = /^CoolerFixed(\d+)$/.exec(profile)
         const customProfile = /^CoolerCurve(\d+)X(\d+)X(\d+)$/.exec(profile)
         slowSpeed.value = fixed ? (fixedProfile ? Number(fixedProfile[1]) : 70)
@@ -173,7 +193,7 @@ ApplicationWindow {
     Shortcut { sequence: "F"; enabled: !win.typing && !help.opened && !fanEditor.opened && !win.menuOpen; onActivated: win.section = 1 }
     Shortcut {
         sequence: "C"
-        enabled: !win.typing && win.fanIndex >= 0 && !help.opened && !fanEditor.opened && !backend.busy
+        enabled: !win.typing && win.selectedFans.length > 0 && !help.opened && !fanEditor.opened && !backend.busy
         onActivated: { win.section = 1; win.editFan(false) }
     }
 
@@ -331,7 +351,7 @@ ApplicationWindow {
                             case "empty": return qsTr("The hardware service found no controllable iCUE LINK channels.")
                             case "applying": return qsTr("Applying setting…")
                             case "applied": return qsTr("Setting applied.")
-                            case "partial": return qsTr("Some lights updated. Apply again to retry.")
+                            case "partial": return qsTr("Some channels updated. Apply again to retry.")
                             case "failed": return qsTr("The hardware service rejected the setting or did not respond.")
                             case "picker": return qsTr("The system file picker could not open.")
                             case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
@@ -548,19 +568,19 @@ ApplicationWindow {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 4
-                                Caption { text: qsTr("Fan channel") }
+                                Caption { text: qsTr("Apply to") }
                                 Picker {
                                     id: fanPicker
                                     textRole: "name"
-                                    model: win.fans.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
-                                    currentIndex: model.findIndex(item => item.key === win.fan.key)
-                                    displayText: count > 0 ? currentText : qsTr("No channels available")
-                                    enabled: count > 0 && !backend.busy
+                                    model: win.fanGroups
+                                    currentIndex: model.findIndex(item => item.key === win.fanTarget)
+                                    displayText: win.selectedFans.length > 0 ? currentText : qsTr("No channels available")
+                                    enabled: win.fans.length > 0 && !backend.busy
                                     onActivated: index => win.fanKey = model[index].key
                                 }
                             }
                             Rectangle {
-                                Layout.preferredWidth: 144
+                                Layout.preferredWidth: win.selectedFans.length > 1 ? 192 : 144
                                 Layout.fillHeight: true
                                 color: win.panelColor
                                 border.color: win.lineColor
@@ -568,12 +588,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     anchors.centerIn: parent
                                     spacing: 3
-                                    Caption { text: qsTr("Current speed") }
-                                    Heading {
-                                        text: win.fan.rpm >= 0
-                                              ? qsTr("%1 RPM").arg(win.fan.rpm.toLocaleString(Qt.locale(translator.language), "f", 0))
-                                              : "—"
-                                    }
+                                    Caption { text: win.selectedFans.length > 1 ? qsTr("Speed range") : qsTr("Current speed") }
+                                    Heading { text: win.fanSpeedText() }
                                 }
                             }
                         }
@@ -600,7 +616,7 @@ ApplicationWindow {
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         color: theme.accent
-                                        text: win.fanProfileName(win.visibleFanProfile)
+                                        text: win.mixedFanProfiles ? qsTr("Mixed profiles") : win.fanProfileName(win.visibleFanProfile)
                                         font.bold: true
                                     }
                                 }
@@ -697,8 +713,9 @@ ApplicationWindow {
                                 Caption {
                                     Layout.fillWidth: true
                                     wrapMode: Text.Wrap
-                                    visible: win.fanIndex >= 0 && backend.fanCurve.length < 2
-                                    text: qsTr("No curve data available.")
+                                    visible: win.selectedFans.length > 0 && backend.fanCurve.length < 2
+                                    text: win.mixedFanProfiles ? qsTr("Select a preset or set a curve to use one profile for this group.")
+                                        : qsTr("No curve data available.")
                                 }
                             }
                         }
@@ -706,19 +723,19 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 10
-                            enabled: win.fanIndex >= 0 && !backend.busy
+                            enabled: win.selectedFans.length > 0 && !backend.busy
                             Repeater {
                                 model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
                                 delegate: Action {
                                     id: presetButton
                                     required property int index
                                     required property string modelData
-                                    readonly property bool chosen: win.fan.profile === ["Quiet", "Normal", "Performance"][index]
+                                    readonly property bool chosen: win.fanProfile === ["Quiet", "Normal", "Performance"][index]
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 130
                                     Layout.preferredHeight: 48
                                     text: modelData
-                                    onClicked: backend.preset(win.fanIndex, index)
+                                    onClicked: backend.preset(win.fanTarget, index)
                                     background: Rectangle {
                                         radius: theme.radius
                                         color: presetButton.chosen ? Qt.alpha(theme.accent, 0.17)
@@ -739,7 +756,7 @@ ApplicationWindow {
 
                         RowLayout {
                             Layout.alignment: Qt.AlignTrailing
-                            enabled: win.fanIndex >= 0 && !backend.busy
+                            enabled: win.selectedFans.length > 0 && !backend.busy
                             Action { text: qsTr("Fixed speed"); onClicked: win.editFan(true) }
                             Action { text: qsTr("Custom curve"); onClicked: win.editFan(false) }
                         }
@@ -786,6 +803,7 @@ ApplicationWindow {
     Popup {
         id: fanEditor
         property bool fixed: true
+        property string target: ""
         anchors.centerIn: Overlay.overlay
         modal: true
         focus: true
@@ -804,7 +822,7 @@ ApplicationWindow {
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: fanEditor.fixed ? qsTr("Run this fan at a constant duty percentage.")
+                text: fanEditor.fixed ? qsTr("Run the selected fans at a constant duty percentage.")
                                      : qsTr("Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.")
             }
             GridLayout {
@@ -823,7 +841,7 @@ ApplicationWindow {
                     text: qsTr("Apply")
                     enabled: !backend.busy
                     onClicked: {
-                        backend.fanSettings(win.fanIndex, fanEditor.fixed, slowSpeed.value, mediumSpeed.value, highSpeed.value)
+                        backend.fanSettings(fanEditor.target, fanEditor.fixed, slowSpeed.value, mediumSpeed.value, highSpeed.value)
                         fanEditor.close()
                     }
                 }

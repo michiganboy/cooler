@@ -285,11 +285,45 @@ void Backend::applyLighting(QList<QJsonObject> pending, int completed, int faile
     });
 }
 
-void Backend::preset(int channel, int presetIndex) {
+QList<QJsonObject> Backend::fanProfileRequests(const QString &target) const {
+    QMap<QString, QJsonArray> hubs;
+    for (const auto &channel : m_channels) {
+        const auto item = channel.toMap();
+        const auto hub = item.value("device").toString();
+        const bool matches = target == "all" || target == "hub/" + hub || item.value("key") == target;
+        if (matches && item.value("fan").toBool())
+            hubs[hub].append(item.value("id").toInt());
+    }
+
+    QList<QJsonObject> requests;
+    for (auto hub = hubs.cbegin(); hub != hubs.cend(); ++hub)
+        requests.append({{"deviceId", hub.key()}, {"channelIds", hub.value()}});
+    return requests;
+}
+
+void Backend::applyFanProfile(const QString &profile, QList<QJsonObject> pending, int completed, int failed) {
+    if (pending.isEmpty()) {
+        finishChange(failed == 0, completed > 0 && failed > 0);
+        return;
+    }
+
+    auto settings = pending.takeFirst();
+    settings.insert("profile", profile);
+    sendJson("/api/speed", settings, [this, profile, pending = std::move(pending), completed, failed](bool ok) mutable {
+        applyFanProfile(profile, std::move(pending), completed + (ok ? 1 : 0), failed + (ok ? 0 : 1));
+    });
+}
+
+void Backend::preset(const QString &target, int presetIndex) {
     static const QStringList profiles{"Quiet", "Normal", "Performance"};
-    if (presetIndex >= 0 && presetIndex < profiles.size()
-        && m_channels.value(channel).toMap().value("fan").toBool())
-        apply(channel, "/api/speed", {{"profile", profiles.at(presetIndex)}});
+    if (m_busy || presetIndex < 0 || presetIndex >= profiles.size())
+        return;
+    auto requests = fanProfileRequests(target);
+    if (requests.isEmpty())
+        return;
+
+    startChange();
+    applyFanProfile(profiles.at(presetIndex), std::move(requests));
 }
 
 void Backend::loadFanCurve(const QString &profile) {
@@ -346,10 +380,11 @@ void Backend::display(int channel, int mode) {
         apply(channel, "/api/lcd", {{"mode", mode}});
 }
 
-void Backend::fanSettings(int channel, bool fixed, int low, int medium, int high) {
-    const auto target = m_channels.value(channel).toMap();
-    if (m_busy || !target.value("fan").toBool() || low < 20 || low > 100
-        || (!fixed && (medium < low || high < medium || high > 100)))
+void Backend::fanSettings(const QString &target, bool fixed, int low, int medium, int high) {
+    if (m_busy || low < 20 || low > 100 || (!fixed && (medium < low || high < medium || high > 100)))
+        return;
+    const auto requests = fanProfileRequests(target);
+    if (requests.isEmpty())
         return;
 
     const QString profile = fixed ? QString("CoolerFixed%1").arg(low)
@@ -365,19 +400,17 @@ void Backend::fanSettings(int channel, bool fixed, int low, int medium, int high
 
     startChange();
     // An existing profile also works. Updating the points must succeed before
-    // the channel moves away from the curve it is currently using.
+    // the selected fans move away from their current curves.
     sendJson("/api/temperatures/new", {{"profile", profile}, {"sensor", 0}, {"static", true}},
-             [this, target, profile, points](bool) {
+             [this, requests, profile, points](bool) {
         sendJson("/api/temperatures/updateGraph",
                  {{"profile", profile}, {"updateType", 1}, {"points", points}},
-                 [this, target, profile](bool saved) {
+                 [this, requests, profile](bool saved) {
             if (!saved) {
                 finishChange(false);
                 return;
             }
-            sendJson("/api/speed", {{"deviceId", target.value("device").toString()},
-                                    {"channelId", target.value("id").toInt()}, {"profile", profile}},
-                     [this](bool ok) { finishChange(ok); });
+            applyFanProfile(profile, requests);
         }, "PUT");
     });
 }

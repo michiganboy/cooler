@@ -30,12 +30,12 @@ public:
     int fanCurveSensor() const { return m_fanCurveSensor; }
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
-    Q_INVOKABLE void preset(int channel, int preset);
+    Q_INVOKABLE void preset(const QString &target, int preset);
     Q_INVOKABLE void loadFanCurve(const QString &profile);
     Q_INVOKABLE QStringList lightingEffects(const QString &target) const;
     Q_INVOKABLE void lighting(const QString &target, const QString &effect, const QString &hex);
     Q_INVOKABLE void display(int channel, int mode);
-    Q_INVOKABLE void fanSettings(int channel, bool fixed, int low, int medium, int high);
+    Q_INVOKABLE void fanSettings(const QString &target, bool fixed, int low, int medium, int high);
     Q_INVOKABLE void chooseLcdImage(int channel);
 
 signals:
@@ -46,6 +46,8 @@ private:
     void apply(int channel, const QString &path, QJsonObject values);
     QList<QVariantMap> lightingTargets(const QString &target) const;
     void applyLighting(QList<QJsonObject> pending, int completed, int failed);
+    QList<QJsonObject> fanProfileRequests(const QString &target) const;
+    void applyFanProfile(const QString &profile, QList<QJsonObject> pending, int completed = 0, int failed = 0);
     void finishChange(bool success, bool partial = false);
     void startChange();
     void sendJson(const QString &path, const QJsonObject &body,

@@ -36,7 +36,6 @@
   "Lighting": "Lighting",
   "Open": "Open",
   "Open LCD Image": "Open LCD Image",
-  "Run this fan at a constant duty percentage.": "Run this fan at a constant duty percentage.",
   "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.": "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.",
   "The XDG desktop portal file chooser is not available.": "The XDG desktop portal file chooser is not available.",
   "The portal file picker failed: %1": "The portal file picker failed: %1",
@@ -59,7 +58,6 @@
   "Color shift": "Color shift",
   "Color warp": "Color warp",
   "Effect": "Effect",
-  "Fan channel": "Fan channel",
   "Flicker": "Flicker",
   "Gradient": "Gradient",
   "Green": "Green",
@@ -76,7 +74,6 @@
   "Rotator": "Rotator",
   "Sequential": "Sequential",
   "Solid color": "Solid color",
-  "Some lights updated. Apply again to retry.": "Some lights updated. Apply again to retry.",
   "Spinner": "Spinner",
   "Spiral rainbow": "Spiral rainbow",
   "Storm": "Storm",
@@ -95,5 +92,13 @@
   "Current speed": "Current speed",
   "Temperature": "Temperature",
   "No curve data available.": "No curve data available.",
-  "%1 · Open cooling": "%1 · Open cooling"
+  "%1 · Open cooling": "%1 · Open cooling",
+  "All fans": "All fans",
+  "Hub %1 · All fans": "Hub %1 · All fans",
+  "%1–%2 RPM": "%1–%2 RPM",
+  "Speed range": "Speed range",
+  "Mixed profiles": "Mixed profiles",
+  "Select a preset or set a curve to use one profile for this group.": "Select a preset or set a curve to use one profile for this group.",
+  "Some channels updated. Apply again to retry.": "Some channels updated. Apply again to retry.",
+  "Run the selected fans at a constant duty percentage.": "Run the selected fans at a constant duty percentage."
 }

@@ -35,7 +35,6 @@
   "Lighting": "Belysning",
   "Open": "Åbn",
   "Open LCD Image": "Åbn LCD-billede",
-  "Run this fan at a constant duty percentage.": "Kør ventilatoren med en fast effektprocent.",
   "Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.": "Indstil ventilatoreffekten ved tre CPU-temperaturer. Effekten stiger til 100 % ved 85 °C.",
   "The system file picker could not open.": "Systemets filvælger kunne ikke åbnes.",
   "Connecting to the cooler hardware service…": "Opretter forbindelse til kølerens hardwaretjeneste…",
@@ -56,7 +55,6 @@
   "Color shift": "Farveskift",
   "Color warp": "Farveforvrængning",
   "Effect": "Effekt",
-  "Fan channel": "Ventilatorkanal",
   "Flicker": "Flimmer",
   "Gradient": "Farveforløb",
   "Green": "Grøn",
@@ -73,7 +71,6 @@
   "Rotator": "Drejning",
   "Sequential": "Sekventiel",
   "Solid color": "Ensfarvet",
-  "Some lights updated. Apply again to retry.": "Nogle lys blev opdateret. Anvend igen for at prøve på ny.",
   "Spinner": "Rotation",
   "Spiral rainbow": "Spiralregnbue",
   "Storm": "Storm",
@@ -92,5 +89,13 @@
   "Current speed": "Aktuel hastighed",
   "Temperature": "Temperatur",
   "No curve data available.": "Der er ingen kurvedata.",
-  "%1 · Open cooling": "%1 · Åbn køling"
+  "%1 · Open cooling": "%1 · Åbn køling",
+  "All fans": "Alle ventilatorer",
+  "Hub %1 · All fans": "Hub %1 · Alle ventilatorer",
+  "%1–%2 RPM": "%1–%2 RPM",
+  "Speed range": "Hastighedsinterval",
+  "Mixed profiles": "Forskellige profiler",
+  "Select a preset or set a curve to use one profile for this group.": "Vælg en forudindstilling eller en kurve for at bruge én profil til gruppen.",
+  "Some channels updated. Apply again to retry.": "Nogle kanaler blev opdateret. Anvend igen for at prøve på ny.",
+  "Run the selected fans at a constant duty percentage.": "Kør de valgte ventilatorer med en fast effektprocent."
 }
