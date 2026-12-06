@@ -37,7 +37,7 @@ class Backend : public QObject {
 public:
     explicit Backend(QObject *parent = nullptr);
     explicit Backend(const QUrl &engineUrl, QObject *parent = nullptr, const QString &gifDirectory = {},
-                     const QString &lcdImageDirectory = QStringLiteral("/opt/Cooler/state/database/lcd/images"));
+                     const QString &lcdImageDirectory = {});
     double cpu() const { return m_cpu; }
     double gpu() const { return m_gpu; }
     double coolant() const;

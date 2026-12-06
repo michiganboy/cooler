@@ -81,3 +81,19 @@ Close Cooler and run `~/.local/share/cooler/uninstall` as your desktop user. Thi
 | `~/Work/cooler/` | Source checkout, local Git history, CMake build output, and the distribution archive |
 
 The uninstall script removes the installed files, caches, and service data. It leaves the checkout and shared system logs. A browser may retain history or site data for `http://127.0.0.1:27003` if you previously opened the dashboard. No Arch packages were installed for Cooler.
+
+## Arch package setup
+
+For a package-managed installation, start the hardware service with
+`sudo systemctl enable --now cooler-hardware.service` and run
+`cooler-bar install` as your desktop user to add the temperature widget.
+Reconnect your iCUE LINK hubs if the new device rules have not yet taken effect.
+Use either the standalone bundle or the Arch package on a machine. The
+standalone uninstaller removes its installation and saved hardware profiles.
+
+Before removing the Arch package, run `cooler-bar remove` as your desktop user
+and `sudo systemctl disable --now cooler-hardware.service`. Pacman removes
+the installed binaries, plugin files, unit, and hardware rules. It retains
+the hardware profiles and LCD media in `/var/lib/cooler`, the system account
+`cooler-hardware`, and user media and settings in `~/.local/share/cooler/`.
+Those can be removed separately after backing up anything you want to keep.

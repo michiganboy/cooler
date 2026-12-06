@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+[[ $EUID -ne 0 ]] || { echo 'Run cooler-bar as the desktop user.' >&2; exit 1; }
+plugin=james.cooler
+destination=$HOME/.config/omarchy/plugins/$plugin
+case ${1:-} in
+    install)
+        mkdir -p -- "$(dirname -- "$destination")"
+        if [[ -e $destination || -L $destination ]]; then
+            [[ -L $destination && $(readlink -- "$destination") == /usr/share/cooler/plugin ]] || {
+                echo 'A Cooler widget is already installed. Remove it before enabling the packaged widget.' >&2
+                exit 1
+            }
+        else
+            ln -s -- /usr/share/cooler/plugin "$destination"
+        fi
+        omarchy-shell shell rescanPlugins
+        omarchy bar put "$plugin" --section right
+        ;;
+    remove)
+        [[ -L $destination && $(readlink -- "$destination") == /usr/share/cooler/plugin ]] || exit 0
+        omarchy plugin remove "$plugin" --yes
+        ;;
+    *)
+        echo 'Usage: cooler-bar install|remove' >&2
+        exit 2
+        ;;
+esac

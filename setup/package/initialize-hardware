@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+# The service account owns the state directory. Preserve profiles on upgrades.
+if [[ ! -f .initialized ]]; then
+    cp -R --update=none -- /usr/share/cooler/hardware-defaults/. .
+    touch .initialized
+fi

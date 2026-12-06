@@ -1,0 +1,20 @@
+[Unit]
+Description=Cooler hardware engine for Corsair iCUE LINK
+After=systemd-udevd.service
+
+[Service]
+User=cooler-hardware
+StateDirectory=cooler
+StateDirectoryMode=0755
+WorkingDirectory=/var/lib/cooler
+ExecStartPre=/usr/lib/cooler/initialize-hardware
+ExecStart=/usr/lib/cooler/engine
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

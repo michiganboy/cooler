@@ -53,7 +53,7 @@ BarWidget {
 
   Process {
     id: sensor
-    command: [Quickshell.env("HOME") + "/.local/bin/cooler", "--metrics"]
+    command: ["cooler", "--metrics"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {

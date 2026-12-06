@@ -20,6 +20,8 @@ target_include_directories(cooler_core PUBLIC src)
 target_link_libraries(cooler_core PUBLIC
   Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus PRIVATE Qt6::Concurrent)
 target_compile_options(cooler_core PUBLIC -Wall -Wextra)
+set(COOLER_HARDWARE_STATE "/opt/Cooler/state" CACHE PATH "Hardware engine state directory")
+target_compile_definitions(cooler_core PRIVATE COOLER_HARDWARE_STATE="${COOLER_HARDWARE_STATE}")
 
 add_executable(cooler src/main.cpp src/resources.qrc)
 target_link_libraries(cooler PRIVATE cooler_core)

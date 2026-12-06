@@ -81,7 +81,9 @@ Backend::Backend(const QUrl &engineUrl, QObject *parent, const QString &gifDirec
                  const QString &lcdImageDirectory)
     : QObject(parent), m_savedGifPath(gifDirectory.isEmpty()
         ? QDir::home().filePath(".local/share/cooler/saved-gifs") : gifDirectory), m_engineUrl(engineUrl),
-      m_lcdImageDirectory(lcdImageDirectory), m_status("checking") {
+      m_lcdImageDirectory(lcdImageDirectory.isEmpty()
+          ? QStringLiteral(COOLER_HARDWARE_STATE "/database/lcd/images") : lcdImageDirectory),
+      m_status("checking") {
     QFile key(giphyKeyPath());
     if (key.open(QIODevice::ReadOnly))
         m_giphyKey = QString::fromUtf8(key.read(256)).trimmed();
