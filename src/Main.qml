@@ -661,17 +661,21 @@ ApplicationWindow {
                                     onActivated: index => win.fanTarget = model[index].key
                                 }
                             }
-                            Rectangle {
+                            ColumnLayout {
+                                Layout.fillWidth: false
                                 Layout.preferredWidth: win.selectedFans.length > 1 ? 192 : 144
-                                Layout.fillHeight: true
-                                color: win.panelColor
-                                border.color: win.lineColor
-                                radius: theme.radius
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 3
-                                    Caption { text: win.selectedFans.length > 1 ? qsTr("Speed range") : qsTr("Current speed") }
-                                    Heading { text: win.fanSpeedText() }
+                                spacing: 4
+                                Caption { text: win.selectedFans.length > 1 ? qsTr("Speed range") : qsTr("Current speed") }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: fanPicker.height
+                                    color: win.panelColor
+                                    border.color: win.lineColor
+                                    radius: theme.radius
+                                    Heading {
+                                        anchors.centerIn: parent
+                                        text: win.fanSpeedText()
+                                    }
                                 }
                             }
                         }
