@@ -16,6 +16,8 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList channels READ channels NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Q_PROPERTY(QVariantList fanCurve READ fanCurve NOTIFY fanCurveChanged)
+    Q_PROPERTY(int fanCurveSensor READ fanCurveSensor NOTIFY fanCurveChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -24,9 +26,12 @@ public:
     QVariantList channels() const { return m_channels; }
     QString status() const { return m_status; }
     bool busy() const { return m_busy; }
+    QVariantList fanCurve() const { return m_fanCurve; }
+    int fanCurveSensor() const { return m_fanCurveSensor; }
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void preset(int channel, int preset);
+    Q_INVOKABLE void loadFanCurve(const QString &profile);
     Q_INVOKABLE QStringList lightingEffects(const QString &target) const;
     Q_INVOKABLE void lighting(const QString &target, const QString &effect, const QString &hex);
     Q_INVOKABLE void display(int channel, int mode);
@@ -35,6 +40,7 @@ public:
 
 signals:
     void changed();
+    void fanCurveChanged();
 
 private:
     void apply(int channel, const QString &path, QJsonObject values);
@@ -52,6 +58,9 @@ private:
     const QUrl m_engineUrl;
     QNetworkAccessManager m_network;
     QVariantList m_channels;
+    QVariantList m_fanCurve;
+    int m_fanCurveSensor = -1;
+    QNetworkReply *m_curveReply = nullptr;
     double m_cpu = -1;
     QString m_status;
     bool m_busy = false;

@@ -184,7 +184,7 @@ private slots:
         };
         const QJsonObject profiles{{"static", QJsonObject()}, {"wave", QJsonObject()},
                                    {"liquid-temperature", QJsonObject()}};
-        const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}};
+        const QJsonObject first{{"channelId", 1}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "static"}, {"profile", "Normal"}};
         const QJsonObject second{{"channelId", 2}, {"description", "Fan"}, {"HasSpeed", true}, {"rgb", "wave"}};
         const QJsonObject pump{{"channelId", 1}, {"AIO", true}, {"LCDSerial", "LCD"}, {"rgb", "static"}};
         const auto devices = QJsonDocument(QJsonObject{{"devices", QJsonObject{
@@ -207,11 +207,15 @@ private slots:
                     return;
 
                 const QByteArray path = request.split(' ').value(1);
-                const QByteArray body = path == "/api/devices/" ? devices : QByteArray("{\"status\":1}");
-                if (path == "/api/devices/")
+                QByteArray body = "{\"status\":1}";
+                if (path == "/api/devices/") {
                     ++refreshes;
-                else
+                    body = devices;
+                } else if (path == "/api/temperatures/graph/Normal") {
+                    body = "{\"status\":1,\"data\":{\"1\":{\"sensor\":0,\"points\":[{\"x\":0,\"y\":35},{\"x\":90,\"y\":100}]}}}";
+                } else {
                     writes.append({path, QJsonDocument::fromJson(request.mid(split + 4, length)).object()});
+                }
                 socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
                               + QByteArray::number(body.size()) + "\r\n\r\n" + body);
                 socket->disconnectFromHost();
@@ -318,6 +322,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!popup->property("visible").toBool());
         QTRY_VERIFY(refreshes > beforeMenu);
+
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_COMPARE(backend.fanCurve().size(), 2);
+        QCOMPARE(backend.fanCurveSensor(), 0);
+        QCOMPARE(backend.fanCurve().first().toMap().value("y").toDouble(), 35.0);
+        QCOMPARE(backend.fanCurve().last().toMap().value("x").toDouble(), 90.0);
     }
 
     void readsCpuPackageTemperature() {

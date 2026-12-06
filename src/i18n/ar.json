@@ -87,5 +87,10 @@
   "Teal": "بترولي",
   "Aqua": "سماوي",
   "Purple": "أرجواني",
-  "Pink": "وردي"
+  "Pink": "وردي",
+  "Fixed speed · %1%": "سرعة ثابتة · %1٪",
+  "Current speed": "السرعة الحالية",
+  "Temperature": "درجة الحرارة",
+  "No curve data available.": "لا تتوفر بيانات المنحنى.",
+  "%1 · Open cooling": "%1 · افتح التبريد"
 }

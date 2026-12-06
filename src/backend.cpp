@@ -13,6 +13,7 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <algorithm>
+#include <utility>
 
 namespace {
 QByteArray read(const QString &path) {
@@ -289,6 +290,54 @@ void Backend::preset(int channel, int presetIndex) {
     if (presetIndex >= 0 && presetIndex < profiles.size()
         && m_channels.value(channel).toMap().value("fan").toBool())
         apply(channel, "/api/speed", {{"profile", profiles.at(presetIndex)}});
+}
+
+void Backend::loadFanCurve(const QString &profile) {
+    if (m_curveReply) {
+        auto *previous = std::exchange(m_curveReply, nullptr);
+        previous->abort();
+    }
+    m_fanCurve.clear();
+    m_fanCurveSensor = -1;
+    emit fanCurveChanged();
+
+    static const QRegularExpression namePattern("^[A-Za-z0-9_-]{1,40}$");
+    if (!namePattern.match(profile).hasMatch())
+        return;
+
+    auto *reply = m_network.get(request(m_engineUrl, "/api/temperatures/graph/" + profile));
+    m_curveReply = reply;
+    bound(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+        if (reply != m_curveReply) {
+            reply->deleteLater();
+            return;
+        }
+        m_curveReply = nullptr;
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        const auto data = response(reply);
+        if (!ok || data.value("status").toInt() != 1)
+            return;
+        const auto fan = data.value("data").toObject().value("1").toObject();
+        const auto points = fan.value("points").toArray();
+        if (points.size() < 2 || points.size() > 256)
+            return;
+
+        QVariantList curve;
+        double previousX = -1;
+        for (const auto &entry : points) {
+            const auto point = entry.toObject();
+            const double x = point.value("x").toDouble(-1);
+            const double y = point.value("y").toDouble(-1);
+            if (x < 0 || x > 250 || x < previousX || y < 0 || y > 100)
+                return;
+            previousX = x;
+            curve.append(QVariantMap{{"x", x}, {"y", y}});
+        }
+        m_fanCurve = curve;
+        m_fanCurveSensor = fan.value("sensor").toInt(-1);
+        emit fanCurveChanged();
+    });
 }
 
 void Backend::display(int channel, int mode) {

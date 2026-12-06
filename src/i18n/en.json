@@ -90,5 +90,10 @@
   "Teal": "Teal",
   "Aqua": "Aqua",
   "Purple": "Purple",
-  "Pink": "Pink"
+  "Pink": "Pink",
+  "Fixed speed · %1%": "Fixed speed · %1%",
+  "Current speed": "Current speed",
+  "Temperature": "Temperature",
+  "No curve data available.": "No curve data available.",
+  "%1 · Open cooling": "%1 · Open cooling"
 }

@@ -87,5 +87,10 @@
   "Teal": "Blågrøn",
   "Aqua": "Aqua",
   "Purple": "Lilla",
-  "Pink": "Pink"
+  "Pink": "Pink",
+  "Fixed speed · %1%": "Fast hastighed · %1 %",
+  "Current speed": "Aktuel hastighed",
+  "Temperature": "Temperatur",
+  "No curve data available.": "Der er ingen kurvedata.",
+  "%1 · Open cooling": "%1 · Åbn køling"
 }
