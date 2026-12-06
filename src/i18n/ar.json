@@ -171,5 +171,6 @@
   "The selected agent reported that its image tool is unavailable for this session.": "أبلغ الوكيل المحدد أن أداة الصور غير متاحة في هذه الجلسة.",
   "Match Omarchy theme": "طابق سمة Omarchy",
   "Use wallpaper textures as inspiration": "استخدم أنسجة الخلفية للإلهام",
-  "Overlay position": "موضع طبقة القراءات"
+  "Overlay position": "موضع طبقة القراءات",
+  "Reset overlay position": "أعد ضبط موضع طبقة القراءات"
 }

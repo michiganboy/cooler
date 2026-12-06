@@ -60,7 +60,9 @@ ApplicationWindow {
         ? !backend.lcdMediaAnimated : !!lcd.lcdImage && lcd.lcdImage.toString().length > 0 && !lcd.lcdImageAnimated)
     property int lcdOverlayChoice: -2
     property int lcdOverlayMarginDraft: -1
-    readonly property int lcdOverlayMargin: lcdOverlayMarginDraft >= 0 ? lcdOverlayMarginDraft : (lcd.lcdOverlayMargin ?? 60)
+    readonly property int defaultLcdOverlayMargin: 60
+    readonly property int lcdOverlayMargin: lcdOverlayMarginDraft >= 0 ? lcdOverlayMarginDraft
+        : (lcd.lcdOverlayMargin ?? defaultLcdOverlayMargin)
     readonly property int lcdOverlay: lcdOverlayChoice === -2 ? (lcd.lcdOverlay ?? -1) : lcdOverlayChoice
     readonly property var lcdOverlayModes: [{ id: -1, name: qsTr("No overlay") }].concat(
         lcdModes.filter(mode => [0, 1, 2, 3, 4, 6, 9].includes(mode.id)))
@@ -251,7 +253,7 @@ ApplicationWindow {
         function onLcdMediaChanged() {
             win.lcdDraftMode = 10
             win.lcdOverlayChoice = -1
-            win.lcdOverlayMarginDraft = 60
+            win.lcdOverlayMarginDraft = win.defaultLcdOverlayMargin
             lcdPreview.resetFraming()
             const framing = backend.lcdFraming
             if (framing.name) {
@@ -1343,6 +1345,17 @@ ApplicationWindow {
                                                 value: win.lcdOverlayMargin
                                                 enabled: !backend.busy
                                                 onMoved: win.lcdOverlayMarginDraft = value
+                                            }
+                                            ToolButton {
+                                                id: resetLcdOverlayPosition
+                                                objectName: "resetLcdOverlayPosition"
+                                                text: "↺"
+                                                font.pixelSize: 21
+                                                Accessible.name: qsTr("Reset overlay position")
+                                                ToolTip.visible: hovered
+                                                ToolTip.text: qsTr("Reset overlay position")
+                                                enabled: !backend.busy && win.lcdOverlayMargin !== win.defaultLcdOverlayMargin
+                                                onClicked: win.lcdOverlayMarginDraft = win.defaultLcdOverlayMargin
                                             }
                                         }
                                         RowLayout {

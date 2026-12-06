@@ -700,6 +700,14 @@ private slots:
             QVERIFY(position->setProperty("value", 82));
             QVERIFY(QMetaObject::invokeMethod(position, "moved"));
             QCOMPARE(preview->property("overlayMargin").toInt(), 82);
+            auto *resetPosition = item(window->contentItem(), "resetLcdOverlayPosition");
+            QVERIFY(resetPosition && resetPosition->isEnabled());
+            QVERIFY(QMetaObject::invokeMethod(resetPosition, "clicked"));
+            QCOMPARE(preview->property("overlayMargin").toInt(), 60);
+            QCOMPARE(position->property("value").toInt(), 60);
+            QVERIFY(!resetPosition->isEnabled());
+            QVERIFY(position->setProperty("value", 82));
+            QVERIFY(QMetaObject::invokeMethod(position, "moved"));
             writes.clear();
             backend.applyLcdImage(window->property("lcdIndex").toInt(), 2, 0, 0.25, 6, false,
                                   window->property("lcdOverlayMargin").toInt());
