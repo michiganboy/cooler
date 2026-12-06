@@ -80,11 +80,22 @@ bool saveWallpaperReference(const QString &source, const QString &destination) {
     const auto image = reader.read();
     if (image.isNull())
         return false;
-    // Re-encode just the pixels. The reference does not need wallpaper metadata.
-    QImage reference(image.size(), QImage::Format_RGB32);
+    // Small, rearranged samples convey color and texture without giving
+    // the model the wallpaper's subject, framing, or scene layout.
+    constexpr int tile = 96;
+    constexpr int order[] = {4, 8, 1, 6, 2, 7, 0, 5, 3};
+    const int sample = qMax(1, qMin(image.width(), image.height()) / 9);
+    QImage reference(tile * 3, tile * 3, QImage::Format_RGB32);
     reference.fill(Qt::black);
     QPainter painter(&reference);
-    painter.drawImage(0, 0, image);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform);
+    for (int i = 0; i < 9; ++i) {
+        const int column = order[i] % 3;
+        const int row = order[i] / 3;
+        const int x = ((2 * column + 1) * image.width() / 6) - sample / 2;
+        const int y = ((2 * row + 1) * image.height() / 6) - sample / 2;
+        painter.drawImage(QRect(i % 3 * tile, i / 3 * tile, tile, tile), image, QRect(x, y, sample, sample));
+    }
     painter.end();
     return reference.save(destination, "JPEG", 88);
 }
@@ -245,9 +256,10 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         const QString reference("/tmp/cooler-agent/wallpaper-reference.jpg");
         if (agent == "codex")
             command << "--image" << reference << "--";
-        task += " Use the current Omarchy wallpaper at " + reference
-            + " as the visual reference. Carry over its style, composition, and subject where the request allows. "
-              "Adapt it for the circular screen rather than defaulting to abstract art.";
+        task += " The visual reference at " + reference
+            + " contains shuffled wallpaper texture samples. Describe their colors, texture and lighting in text for "
+              "the image generation tool. Do not pass the reference to the image tool as an image to edit or recreate. "
+              "Create a new composition and follow the subject and restrictions of the artwork request below.";
     }
     if (!dashboard && agent == "codex")
         task.prepend("$imagegen. Call Codex's built-in image_gen tool now. The user has requested generation. ");

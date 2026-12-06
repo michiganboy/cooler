@@ -200,7 +200,7 @@ private slots:
         QVERIFY(write(codex, "#!/bin/sh\n"
             "sleep 0.2\ncase \"$*\" in\n"
             "  *MissingImage*) exit 0 ;;\n"
-            "  *WallpaperSample*) case \"$*\" in *'--image /tmp/cooler-agent/wallpaper-reference.jpg'*'visual reference'*) "
+            "  *WallpaperSample*) case \"$*\" in *'--image /tmp/cooler-agent/wallpaper-reference.jpg'*'shuffled wallpaper texture samples'*'Create a new composition'*) "
             "test -s wallpaper-reference.jpg || exit 1 ;; *) exit 1 ;; esac ;;\n"
             "  *QuotaImage*) printf '%s' 'Image generation usage limit reached' ;;\n"
             "  *'A blue GPU gauge'*) case \"$*\" in *'fixture matte'*'accent #123456'*)"
@@ -276,6 +276,12 @@ private slots:
         QVERIFY(fixtureWallpaper.save(fixtures.filePath("wallpaper.png")));
         QVERIFY(QFile::link(fixtures.filePath("wallpaper.png"), fixtures.filePath("background")));
         QCOMPARE(theme.generationWallpaper(), fixtures.filePath("wallpaper.png"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        const auto *textures = item(window->contentItem(), "useWallpaperTextures");
+        QVERIFY(textures);
+        QVERIFY(!textures->property("checked").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
         backend.generateLcd("image", "WallpaperSample", theme.generationPalette(), theme.generationWallpaper());
         QTRY_COMPARE(backend.status(), QString("aiNoImage"));
         backend.generateLcd("image", "QuotaImage");

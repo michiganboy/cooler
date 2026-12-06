@@ -1414,11 +1414,12 @@ ApplicationWindow {
                 enabled: !aiDialog.generating
                 checked: /omarchy|(?:current|selected|desktop)\s+theme/i.test(aiPrompt.text)
             }
-            Caption {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                visible: aiKind.currentValue === "image" && matchAgentTheme.checked
-                text: qsTr("Uses your current wallpaper as a reference when available.")
+            CheckBox {
+                id: useWallpaperTextures
+                objectName: "useWallpaperTextures"
+                text: qsTr("Use wallpaper textures as inspiration")
+                visible: aiKind.currentValue === "image" && theme.generationWallpaper().length > 0
+                enabled: !aiDialog.generating
             }
             ProgressBar {
                 Layout.fillWidth: true
@@ -1452,7 +1453,7 @@ ApplicationWindow {
                     enabled: aiPrompt.text.trim().length > 0 && !backend.busy
                     onClicked: backend.generateLcd(aiKind.currentValue, aiPrompt.text,
                         matchAgentTheme.checked ? theme.generationPalette : "",
-                        matchAgentTheme.checked && aiKind.currentValue === "image" ? theme.generationWallpaper() : "")
+                        useWallpaperTextures.checked && aiKind.currentValue === "image" ? theme.generationWallpaper() : "")
                 }
             }
         }
