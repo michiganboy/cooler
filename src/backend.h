@@ -21,6 +21,7 @@ public:
     static double readCpu(const QString &root);
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void preset(int channel, int preset);
+    Q_INVOKABLE void solidColor(int channel, const QString &hex);
     Q_INVOKABLE void lighting(int channel, int effect);
     Q_INVOKABLE void display(int channel, int mode);
     Q_INVOKABLE void dashboard(const QString &page);
@@ -30,7 +31,8 @@ signals:
     void changed();
 
 private:
-    void apply(int channel, const QString &path, QJsonObject values);
+    void apply(int channel, const QString &path, QJsonObject values, bool selectStatic = false);
+    void finishChange(bool success);
     void loadChannels(const QJsonObject &devices);
     QNetworkAccessManager m_network;
     QVariantList m_channels;

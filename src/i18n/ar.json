@@ -30,5 +30,11 @@
   "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
   "%1 · Refresh": "%1 · تحديث",
   "%1 · Show shortcuts": "%1 · عرض الاختصارات",
-  "%1 · Close window": "%1 · إغلاق النافذة"
+  "%1 · Close window": "%1 · إغلاق النافذة",
+  "Set a solid color for the selected channel.": "اضبط لونًا ثابتًا للقناة المحددة.",
+  "Hex color": "رمز اللون السداسي",
+  "Cancel": "إلغاء",
+  "Apply": "تطبيق",
+  "%1 · LED colors": "%1 · ألوان الإضاءة",
+  "Color %1": "اللون %1"
 }

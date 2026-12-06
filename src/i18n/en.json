@@ -30,5 +30,11 @@
   "Keyboard shortcuts": "Keyboard shortcuts",
   "%1 · Refresh": "%1 · Refresh",
   "%1 · Show shortcuts": "%1 · Show shortcuts",
-  "%1 · Close window": "%1 · Close window"
+  "%1 · Close window": "%1 · Close window",
+  "Set a solid color for the selected channel.": "Set a solid color for the selected channel.",
+  "Hex color": "Hex color",
+  "Cancel": "Cancel",
+  "Apply": "Apply",
+  "%1 · LED colors": "%1 · LED colors",
+  "Color %1": "Color %1"
 }

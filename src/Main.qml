@@ -28,16 +28,27 @@ ApplicationWindow {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
     }
 
+    function chooseLedColor() {
+        ledHex.text = win.channel.color || "#ffffff"
+        ledColor.open()
+    }
+
     Component.onCompleted: backend.refresh()
     Timer {
         interval: 4000
         repeat: true
-        running: win.active && win.visible
+        running: win.active && win.visible && !ledColor.opened
         onTriggered: backend.refresh()
     }
-    Shortcut { sequence: "Space"; enabled: !help.opened && !backend.busy; onActivated: backend.refresh() }
-    Shortcut { sequence: "?"; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !help.opened; onActivated: win.close() }
+    Shortcut { sequence: "Space"; enabled: !help.opened && !ledColor.opened && !backend.busy; onActivated: backend.refresh() }
+    Shortcut { sequence: "?"; enabled: !ledColor.opened; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { sequence: "Q"; enabled: !help.opened && !ledColor.opened; onActivated: win.close() }
+
+    Shortcut {
+        sequence: "L"
+        enabled: !!win.channel.rgb && !backend.busy && !help.opened && !ledColor.opened
+        onActivated: win.chooseLedColor()
+    }
 
     component Action: Button {
         Material.roundedScale: theme.radius
@@ -185,8 +196,90 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     enabled: win.channels.length > 0
                     Action { text: qsTr("Fixed speed and custom curves"); onClicked: backend.dashboard("/temperatureGraphs") }
-                    Action { text: qsTr("LED colors"); onClicked: backend.dashboard("/rgb") }
+                    Action { text: qsTr("LED colors"); enabled: !!win.channel.rgb && !backend.busy; onClicked: win.chooseLedColor() }
                     Action { text: qsTr("LCD images"); enabled: !!win.channel.lcd; onClicked: backend.deviceDashboard(selector.currentIndex) }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: ledColor
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 24
+        onOpened: { ledHex.forceActiveFocus(); ledHex.selectAll() }
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            implicitWidth: 340
+            spacing: 12
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: qsTr("LED colors") }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: qsTr("Set a solid color for the selected channel.")
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                TextField {
+                    id: ledHex
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("Hex color")
+                    Material.roundedScale: theme.radius
+                    validator: RegularExpressionValidator { regularExpression: /#[0-9a-fA-F]{6}/ }
+                    selectByMouse: true
+                    onAccepted: applyColor.clicked()
+                }
+                Rectangle {
+                    Layout.preferredWidth: 42
+                    Layout.preferredHeight: 36
+                    color: ledHex.acceptableInput ? ledHex.text : theme.background
+                    border.color: theme.foreground
+                    radius: Math.min(4, theme.radius)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Repeater {
+                    model: ["#ffffff", "#ef4444", "#f59e0b", "#22c55e", "#06b6d4", "#3b82f6", "#a855f7"]
+                    delegate: Action {
+                        id: swatch
+                        required property string modelData
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 38
+                        Layout.preferredHeight: 36
+                        Accessible.name: qsTr("Color %1").arg(modelData)
+                        onClicked: ledHex.text = modelData
+                        background: Rectangle {
+                            color: swatch.modelData
+                            radius: Math.min(4, theme.radius)
+                            border.width: swatch.activeFocus || swatch.modelData === ledHex.text.toLowerCase() ? 3 : 1
+                            border.color: theme.foreground
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignTrailing
+                Action { text: qsTr("Cancel"); onClicked: ledColor.close() }
+                Action {
+                    id: applyColor
+                    text: qsTr("Apply")
+                    enabled: ledHex.acceptableInput && !backend.busy
+                    onClicked: {
+                        if (enabled) {
+                            backend.solidColor(selector.currentIndex, ledHex.text)
+                            ledColor.close()
+                        }
+                    }
                 }
             }
         }
@@ -208,6 +301,7 @@ ApplicationWindow {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             Heading { text: qsTr("Keyboard shortcuts") }
+            Label { text: qsTr("%1 · LED colors").arg("L") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }
             Label { text: qsTr("%1 · Close window").arg("Q") }

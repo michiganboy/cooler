@@ -30,5 +30,11 @@
   "Keyboard shortcuts": "Tastaturgenveje",
   "%1 · Refresh": "%1 · Opdater",
   "%1 · Show shortcuts": "%1 · Vis genveje",
-  "%1 · Close window": "%1 · Luk vinduet"
+  "%1 · Close window": "%1 · Luk vinduet",
+  "Set a solid color for the selected channel.": "Vælg en ensfarvet belysning til den valgte kanal.",
+  "Hex color": "Hexfarve",
+  "Cancel": "Annuller",
+  "Apply": "Anvend",
+  "%1 · LED colors": "%1 · LED-farver",
+  "Color %1": "Farve %1"
 }

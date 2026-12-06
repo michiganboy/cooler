@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QColor>
 #include <QDesktopServices>
 #include <QDir>
 #include <QEventLoopLocker>
@@ -112,9 +113,16 @@ void Backend::loadChannels(const QJsonObject &devices) {
             if (id < 0 || (!lcd && !fan && !rgb))
                 continue;
             const auto label = item.value("label").toString().left(60);
+            const auto override = device.value("GetDevice").toObject().value("DeviceProfile")
+                .toObject().value("RGBOverride").toObject().value(QString::number(id))
+                .toObject().value("0").toObject();
+            const auto startColor = override.value("RGBStartColor").toObject();
+            const QColor color(startColor.value("red").toInt(), startColor.value("green").toInt(),
+                               startColor.value("blue").toInt());
             channels.append(QVariantMap{
+                {"color", override.value("Enabled").toBool() && color.isValid() ? color.name() : QString("#ffffff")},
                 {"device", hub.key()}, {"hub", hubNumber}, {"id", id}, {"fan", fan},
-                {"rgb", rgb}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
+                {"rgb", rgb}, {"effect", item.value("rgb").toString().left(40)}, {"lcd", lcd}, {"rpm", item.value("rpm").toInt()},
                 {"temperature", item.value("HasTemps").toBool() ? item.value("temperature").toDouble(-1) : -1},
                 {"profile", item.value("profile").toString().left(40)},
                 {"name", label.isEmpty() || label == "Set Label" ? item.value("name").toString().left(60) : label}
@@ -124,7 +132,7 @@ void Backend::loadChannels(const QJsonObject &devices) {
     m_channels = channels;
 }
 
-void Backend::apply(int channel, const QString &path, QJsonObject values) {
+void Backend::apply(int channel, const QString &path, QJsonObject values, bool selectStatic) {
     if (m_busy || channel < 0 || channel >= m_channels.size())
         return;
     const auto target = m_channels.at(channel).toMap();
@@ -137,12 +145,44 @@ void Backend::apply(int channel, const QString &path, QJsonObject values) {
     auto *locker = new QEventLoopLocker;
     connect(reply, &QObject::destroyed, this, [locker] { delete locker; });
     bound(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, selectStatic, values] {
         const bool ok = reply->error() == QNetworkReply::NoError;
-        m_status = response(reply).value("status").toInt() == 1 && ok ? "applied" : "failed";
-        m_busy = false;
-        refresh();
+        const bool applied = response(reply).value("status").toInt() == 1 && ok;
+        if (!applied || !selectStatic) {
+            finishChange(applied);
+            return;
+        }
+
+        const QJsonObject profile{{"deviceId", values.value("deviceId")},
+                                  {"channelId", values.value("channelId")}, {"profile", "static"}};
+        auto *effect = m_network.post(request("/api/color"), QJsonDocument(profile).toJson(QJsonDocument::Compact));
+        auto *effectLocker = new QEventLoopLocker;
+        connect(effect, &QObject::destroyed, this, [effectLocker] { delete effectLocker; });
+        bound(effect);
+        connect(effect, &QNetworkReply::finished, this, [this, effect] {
+            const bool ok = effect->error() == QNetworkReply::NoError;
+            finishChange(response(effect).value("status").toInt() == 1 && ok);
+        });
     });
+}
+
+void Backend::finishChange(bool success) {
+    m_status = success ? "applied" : "failed";
+    m_busy = false;
+    refresh();
+}
+
+void Backend::solidColor(int channel, const QString &hex) {
+    static const QRegularExpression pattern("^#[0-9a-fA-F]{6}$");
+    const auto target = m_channels.value(channel).toMap();
+    if (!target.value("rgb").toBool() || !pattern.match(hex).hasMatch())
+        return;
+
+    const QColor color = QColor::fromString(hex);
+    const QJsonObject rgb{{"red", color.red()}, {"green", color.green()}, {"blue", color.blue()}};
+    apply(channel, "/api/color/setOverride",
+          {{"subDeviceId", 0}, {"enabled", true}, {"startColor", rgb}, {"middleColor", rgb},
+           {"endColor", rgb}, {"speed", 1}}, target.value("effect").toString() != "static");
 }
 
 void Backend::preset(int channel, int presetIndex) {
@@ -166,7 +206,7 @@ void Backend::display(int channel, int mode) {
 }
 
 void Backend::dashboard(const QString &page) {
-    if (page == "/temperatureGraphs" || page == "/rgb")
+    if (page == "/temperatureGraphs")
         QDesktopServices::openUrl(QUrl(origin + page));
 }
 
