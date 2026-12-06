@@ -176,6 +176,7 @@ private slots:
         QTcpServer server;
         QVERIFY(server.listen(QHostAddress::LocalHost));
         QList<QPair<QByteArray, QJsonObject>> writes;
+        int refreshes = 0;
         auto hub = [](const QJsonObject &channels, const QJsonArray &modes, const QJsonObject &profiles) {
             return QJsonObject{{"Product", "iCUE LINK System Hub"}, {"GetDevice", QJsonObject{
                 {"devices", channels}, {"RGBModes", modes}, {"Rgb", QJsonObject{{"profiles", profiles}}}
@@ -207,7 +208,9 @@ private slots:
 
                 const QByteArray path = request.split(' ').value(1);
                 const QByteArray body = path == "/api/devices/" ? devices : QByteArray("{\"status\":1}");
-                if (path != "/api/devices/")
+                if (path == "/api/devices/")
+                    ++refreshes;
+                else
                     writes.append({path, QJsonDocument::fromJson(request.mid(split + 4, length)).object()});
                 socket->write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: "
                               + QByteArray::number(body.size()) + "\r\n\r\n" + body);
@@ -245,6 +248,40 @@ private slots:
         QCOMPARE(writes.at(2).first, "/api/color");
         QCOMPARE(writes.at(2).second.value("profile").toString(), "static");
         QCOMPARE(writes.at(2).second.value("channelId").toInt(), 2);
+
+        QTemporaryDir dir;
+        Theme theme(dir.path());
+        Translator translator(dir.path() + "/language");
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto *picker = item(window->contentItem(), "effectPicker");
+        auto *timer = window->findChild<QObject *>("hardwareRefresh");
+        QVERIFY(picker && timer);
+        auto *popup = picker->property("popup").value<QObject *>();
+        QVERIFY(popup);
+        QTRY_VERIFY(picker->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          picker->mapToScene(picker->boundingRect().center()).toPoint());
+        QTRY_VERIFY(popup->property("opened").toBool());
+
+        timer->setProperty("interval", 50);
+        const int beforeMenu = refreshes;
+        QTest::qWait(200);
+        QCOMPARE(refreshes, beforeMenu);
+        QVERIFY(popup->property("opened").toBool());
+
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!popup->property("visible").toBool());
+        QTRY_VERIFY(refreshes > beforeMenu);
     }
 
     void readsCpuPackageTemperature() {

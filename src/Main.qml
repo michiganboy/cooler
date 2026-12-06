@@ -57,6 +57,10 @@ ApplicationWindow {
         { id: "liquid-temperature", name: qsTr("Coolant temperature") }
     ].filter(effect => supportedEffects.includes(effect.id))
     readonly property bool typing: hexField.activeFocus || redField.activeFocus || greenField.activeFocus || blueField.activeFocus
+    // Refresh replaces the picker models. Keep them stable while a menu is open.
+    readonly property bool menuOpen: lightingTargetPicker.popup.visible || effectPicker.popup.visible
+        || fanPicker.popup.visible || lcdPicker.popup.visible || lcdModePicker.popup.visible
+
 
     function temperature(value) {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
@@ -118,12 +122,13 @@ ApplicationWindow {
     }
     Component.onCompleted: backend.refresh()
     Timer {
+        objectName: "hardwareRefresh"
         interval: 4000
         repeat: true
-        running: win.active && win.visible && !fanEditor.opened
-        onTriggered: backend.refresh()
+        running: win.active && win.visible && !fanEditor.opened && !win.menuOpen
+        onTriggered: if (!win.menuOpen) backend.refresh()
     }
-    Shortcut { sequence: "Space"; enabled: !win.typing && !help.opened && !fanEditor.opened && !backend.busy; onActivated: backend.refresh() }
+    Shortcut { sequence: "Space"; enabled: !win.menuOpen && !win.typing && !help.opened && !fanEditor.opened && !backend.busy; onActivated: backend.refresh() }
     Shortcut { sequence: "?"; enabled: !win.typing && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.close() }
     Shortcut { sequence: "L"; enabled: !win.typing && !help.opened && !fanEditor.opened; onActivated: win.section = 0 }
@@ -321,6 +326,8 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Caption { text: qsTr("Effect") }
                                 Picker {
+                                    id: effectPicker
+                                    objectName: "effectPicker"
                                     textRole: "name"
                                     model: win.effectOptions
                                     currentIndex: model.findIndex(item => item.id === win.effectId)
@@ -454,11 +461,12 @@ ApplicationWindow {
                         visible: win.section === 1
                         Caption { text: qsTr("Fan channel") }
                         Picker {
+                            id: fanPicker
                             textRole: "name"
                             model: win.fans.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
                             currentIndex: model.findIndex(item => item.key === win.fan.key)
                             displayText: count > 0 ? currentText : qsTr("No channels available")
-                            enabled: count > 0
+                            enabled: count > 0 && !backend.busy
                             onActivated: index => win.fanKey = model[index].key
                         }
                         Caption {
@@ -493,14 +501,16 @@ ApplicationWindow {
                         visible: win.section === 2
                         Caption { text: qsTr("LCD channel") }
                         Picker {
+                            id: lcdPicker
                             textRole: "name"
                             model: win.displays.map(channel => ({ key: channel.key, name: win.channelName(channel) }))
                             currentIndex: model.findIndex(item => item.key === win.lcd.key)
                             displayText: count > 0 ? currentText : qsTr("No channels available")
-                            enabled: count > 0
+                            enabled: count > 0 && !backend.busy
                             onActivated: index => win.lcdKey = model[index].key
                         }
                         Picker {
+                            id: lcdModePicker
                             textRole: "name"
                             enabled: win.lcdIndex >= 0 && !backend.busy
                             displayText: qsTr("Choose display mode")
