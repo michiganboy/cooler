@@ -161,5 +161,10 @@
   "Generate": "أنشئ",
   "%1 · Generate an LCD visual": "%1 · أنشئ محتوى للشاشة",
   "Generated GIF": "صورة GIF مولّدة",
-  "Bubblewrap is required to run an agent in Cooler.": "يلزم Bubblewrap لتشغيل وكيل داخل Cooler."
+  "Bubblewrap is required to run an agent in Cooler.": "يلزم Bubblewrap لتشغيل وكيل داخل Cooler.",
+  "The agent did not produce an animated GIF. This requires a video or animation tool.": "لم ينتج الوكيل صورة GIF متحركة. يلزم توفر أداة فيديو أو رسوم متحركة.",
+  "The agent did not produce an image. Check that image generation is available.": "لم ينتج الوكيل صورة. تحقق من توفر توليد الصور.",
+  "Preview ready. Select Apply to LCD to use it.": "المعاينة جاهزة. اختر التطبيق على شاشة LCD لاستخدامها.",
+  "Cancel generation": "ألغِ الإنشاء",
+  "Close": "إغلاق"
 }

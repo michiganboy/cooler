@@ -161,5 +161,10 @@
   "Generate": "Generér",
   "%1 · Generate an LCD visual": "%1 · Generér et LCD-motiv",
   "Generated GIF": "Genereret GIF",
-  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap kræves for at køre en agent i Cooler."
+  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap kræves for at køre en agent i Cooler.",
+  "The agent did not produce an animated GIF. This requires a video or animation tool.": "Agenten lavede ingen animeret GIF. Det kræver et video- eller animationsværktøj.",
+  "The agent did not produce an image. Check that image generation is available.": "Agenten lavede intet billede. Tjek, om billedgenerering er tilgængelig.",
+  "Preview ready. Select Apply to LCD to use it.": "Forhåndsvisningen er klar. Vælg Anvend på LCD for at bruge den.",
+  "Cancel generation": "Annuller generering",
+  "Close": "Luk"
 }

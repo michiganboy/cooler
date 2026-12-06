@@ -164,5 +164,10 @@
   "Generate": "Generate",
   "%1 · Generate an LCD visual": "%1 · Generate an LCD visual",
   "Generated GIF": "Generated GIF",
-  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap is required to run an agent in Cooler."
+  "Bubblewrap is required to run an agent in Cooler.": "Bubblewrap is required to run an agent in Cooler.",
+  "The agent did not produce an animated GIF. This requires a video or animation tool.": "The agent did not produce an animated GIF. This requires a video or animation tool.",
+  "The agent did not produce an image. Check that image generation is available.": "The agent did not produce an image. Check that image generation is available.",
+  "Preview ready. Select Apply to LCD to use it.": "Preview ready. Select Apply to LCD to use it.",
+  "Cancel generation": "Cancel generation",
+  "Close": "Close"
 }

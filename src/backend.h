@@ -80,6 +80,7 @@ public:
 signals:
     void changed();
     void lcdDesignChanged();
+    void lcdGenerationFinished(bool success);
     void fanCurveChanged();
     void lcdMediaChanged();
     void giphyChanged();

@@ -198,7 +198,8 @@ private slots:
         const auto pi = fixtures.filePath("pi");
         QVERIFY(write(omarchy, "#!/bin/sh\nprintf 'pi\\n'\n"));
         QVERIFY(write(pi, "#!/bin/sh\n"
-            "case \"$*\" in\n"
+            "sleep 0.2\ncase \"$*\" in\n"
+            "  *MissingAnimation*) exit 0 ;;\n"
             "  *lcd.gif*) printf '%s' 'R0lGODlhAQABAPAAAP8AAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAKAAAACwAAAAAAQABAAACAkQBACH5BAAoAAAALAAAAAABAAEAgAAA/wAAAAICRAEAOw==' | base64 -d > lcd.gif ;;\n"
             "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
             "esac\n"));
@@ -210,14 +211,53 @@ private slots:
         qputenv("PATH", QFile::encodeName(fixtures.path()) + ':' + originalPath);
 
         Backend backend(QUrl(), nullptr, fixtures.filePath("saved"));
-        backend.generateLcd("dashboard", "A blue GPU gauge");
+        Theme theme(fixtures.path());
+        Translator translator(fixtures.filePath("language"));
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(window->setProperty("section", 2));
         QTRY_VERIFY(!backend.busy());
-        QCOMPARE(backend.status(), QString());
+        auto *dialog = window->findChild<QObject *>("aiDialog");
+        QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        auto *picker = item(window->contentItem(), "aiKind");
+        auto *prompt = item(window->contentItem(), "aiPrompt");
+        auto *generate = item(window->contentItem(), "generateLcdAction");
+        auto *progress = item(window->contentItem(), "aiGenerationStatus");
+        QVERIFY(picker && prompt && generate && progress);
+        QVERIFY(picker->setProperty("currentIndex", 2));
+        QVERIFY(prompt->setProperty("text", "A blue GPU gauge"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          generate->mapToScene(generate->boundingRect().center()).toPoint());
+        QCOMPARE(backend.status(), QString("aiGenerating"));
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(progress->isVisible());
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QCOMPARE(backend.status(), QString("aiReady"));
         QCOMPARE(backend.lcdDesign().value("sensor").toInt(), 1);
+
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(picker->setProperty("currentIndex", 1));
+        QVERIFY(prompt->setProperty("text", "MissingAnimation"));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          generate->mapToScene(generate->boundingRect().center()).toPoint());
+        QTRY_COMPARE(backend.status(), QString("aiNoGif"));
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(progress->property("text").toString().contains("did not produce an animated GIF"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
 
         backend.generateLcd("gif", "A sample animation");
         QTRY_VERIFY(!backend.busy());
-        QCOMPARE(backend.status(), QString());
+        QCOMPARE(backend.status(), QString("aiReady"));
         QVERIFY(backend.lcdMediaAnimated());
         QCOMPARE(backend.savedGifs().size(), 1);
     }

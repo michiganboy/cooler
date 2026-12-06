@@ -200,8 +200,29 @@ ApplicationWindow {
         fanEditor.open()
     }
 
+    function generationMessage(status) {
+        switch (status) {
+        case "aiGenerating": return qsTr("Generating with your Omarchy agent…")
+        case "aiNoAgent": return qsTr("Select a default agent in Omarchy first.")
+        case "aiUnsupported": return qsTr("Cooler cannot run this Omarchy agent in the background.")
+        case "aiMissingSandbox": return qsTr("Bubblewrap is required to run an agent in Cooler.")
+        case "aiMissingCli": return qsTr("The selected agent’s command could not be started.")
+        case "aiFailed": return qsTr("The agent stopped before finishing. Check its sign-in and available tools.")
+        case "aiNoOutput": return qsTr("The agent did not return a usable result. Check that it has the tools for this output.")
+        case "aiNoGif": return qsTr("The agent did not produce an animated GIF. This requires a video or animation tool.")
+        case "aiNoImage": return qsTr("The agent did not produce an image. Check that image generation is available.")
+        case "aiReady": return qsTr("Preview ready. Select Apply to LCD to use it.")
+        default: return ""
+        }
+    }
+
     Connections {
         target: backend
+        function onLcdGenerationFinished(success) {
+            if (success)
+                aiDialog.close()
+        }
+
         function onLcdDesignChanged() {
             win.lcdDraftMode = 100
         }
@@ -635,23 +656,11 @@ ApplicationWindow {
                             case "rendering": return qsTr("Preparing LCD image…")
                             case "imageSize": return qsTr("The framed GIF exceeds the LCD’s 5 MB upload limit. Try a shorter GIF.")
                             case "ffmpeg": return qsTr("FFmpeg is needed to prepare images for the LCD.")
-                            case "aiGenerating": return qsTr("Generating with your Omarchy agent…")
-                            case "aiNoAgent": return qsTr("Select a default agent in Omarchy first.")
-                            case "aiUnsupported": return qsTr("Cooler cannot run this Omarchy agent in the background.")
-                            case "aiMissingSandbox": return qsTr("Bubblewrap is required to run an agent in Cooler.")
-                            case "aiMissingCli": return qsTr("The selected agent’s command could not be started.")
-                            case "aiFailed": return qsTr("The agent stopped before finishing. Check its sign-in and available tools.")
-                            case "aiNoOutput": return qsTr("The agent did not return a usable result. Check that it has the tools for this output.")
                             case "render": return qsTr("Could not prepare this image for the LCD.")
+                            default: return win.generationMessage(backend.status)
                             }
-                            return ""
                         }
-                        visible: text.length > 0
-                    }
-                    LcdAction {
-                        visible: backend.status === "aiGenerating"
-                        text: qsTr("Cancel")
-                        onClicked: backend.cancelLcdGeneration()
+                        visible: text.length > 0 && !(aiDialog.opened && backend.status.startsWith("ai"))
                     }
 
                     ColumnLayout {
@@ -1303,6 +1312,8 @@ ApplicationWindow {
         padding: 22
         modal: true
         focus: true
+        readonly property bool generating: backend.status === "aiGenerating"
+        closePolicy: generating ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
         onOpened: aiPrompt.forceActiveFocus()
         background: Rectangle {
             color: theme.background
@@ -1315,6 +1326,7 @@ ApplicationWindow {
             LayoutMirroring.childrenInherit: true
             Heading { text: qsTr("Generate with AI") }
             Picker {
+                enabled: !aiDialog.generating
                 id: aiKind
                 objectName: "aiKind"
                 Layout.fillWidth: true
@@ -1334,24 +1346,44 @@ ApplicationWindow {
             }
             TextField {
                 id: aiPrompt
+                objectName: "aiPrompt"
+                readOnly: aiDialog.generating
                 Layout.fillWidth: true
                 placeholderText: qsTr("Describe the LCD visual")
                 maximumLength: 2000
                 onAccepted: if (generateLcdAction.enabled) generateLcdAction.clicked()
             }
+            ProgressBar {
+                Layout.fillWidth: true
+                visible: aiDialog.generating
+                indeterminate: true
+            }
+            Caption {
+                objectName: "aiGenerationStatus"
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                visible: text.length > 0
+                text: backend.status === "aiReady" ? "" : win.generationMessage(backend.status)
+            }
             RowLayout {
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
-                LcdAction { text: qsTr("Cancel"); onClicked: aiDialog.close() }
+                LcdAction {
+                    text: aiDialog.generating ? qsTr("Cancel generation") : qsTr("Close")
+                    onClicked: {
+                        if (aiDialog.generating)
+                            backend.cancelLcdGeneration()
+                        else
+                            aiDialog.close()
+                    }
+                }
                 LcdAction {
                     id: generateLcdAction
+                    objectName: "generateLcdAction"
                     text: qsTr("Generate")
                     primary: true
                     enabled: aiPrompt.text.trim().length > 0 && !backend.busy
-                    onClicked: {
-                        backend.generateLcd(aiKind.currentValue, aiPrompt.text)
-                        aiDialog.close()
-                    }
+                    onClicked: backend.generateLcd(aiKind.currentValue, aiPrompt.text)
                 }
             }
         }

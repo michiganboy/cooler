@@ -82,7 +82,8 @@ void Backend::generateLcd(const QString &kind, const QString &prompt) {
         }
     });
     QTimer::singleShot(5000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
-    process->start("omarchy", {"default", "agent"});
+    const auto launcher = QStandardPaths::findExecutable("omarchy");
+    process->start(launcher.isEmpty() ? QString("/usr/share/omarchy/bin/omarchy") : launcher, {"default", "agent"});
 }
 
 void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const QString &prompt) {
@@ -109,7 +110,9 @@ void Backend::resolveLcdAccount(const QString &agent, const QString &kind, const
         runLcdAgent(agent, kind, prompt, account);
     });
     QTimer::singleShot(5000, process, [process] { if (process->state() != QProcess::NotRunning) process->kill(); });
-    process->start("omarchy", {"agent", "account", "home", agent});
+    const auto launcher = QStandardPaths::findExecutable("omarchy");
+    process->start(launcher.isEmpty() ? QString("/usr/share/omarchy/bin/omarchy") : launcher,
+                   {"agent", "account", "home", agent});
 }
 
 void Backend::runLcdAgent(const QString &agent, const QString &kind, const QString &prompt, const QString &accountHome) {
@@ -120,6 +123,7 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
     }
     const auto name = command.takeFirst();
     auto searchPath = qEnvironmentVariable("PATH").split(':', Qt::SkipEmptyParts);
+    searchPath << "/usr/bin" << "/usr/local/bin";
     searchPath.removeAll(QDir::home().filePath(".local/state/omarchy/agent-accounts/bin"));
     const auto binary = QStandardPaths::findExecutable(name, searchPath);
     if (binary.isEmpty()) {
@@ -195,13 +199,13 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
         } else {
             const QFileInfo output(scratch->filePath(filename));
             if (!output.isFile() || output.isSymLink() || output.size() > 16 * 1024 * 1024) {
-                completeLcdGeneration("aiNoOutput");
+                completeLcdGeneration(gif ? "aiNoGif" : "aiNoImage");
                 return;
             }
             QImageReader reader(output.absoluteFilePath());
             reader.setDecideFormatFromContent(true);
             if (gif ? reader.format() != "gif" || reader.imageCount() < 2 : reader.format() != "png") {
-                completeLcdGeneration("aiNoOutput");
+                completeLcdGeneration(gif ? "aiNoGif" : "aiNoImage");
                 return;
             }
             if (!m_generatedMedia)
@@ -314,10 +318,12 @@ void Backend::completeLcdGeneration(const QString &status) {
     if (m_lcdAgent)
         m_lcdAgent->deleteLater();
     m_lcdAgent = nullptr;
-    m_status = m_lcdAgentCancelled ? QString() : status;
+    const bool success = !m_lcdAgentCancelled && status.isEmpty();
+    m_status = success ? QString("aiReady") : m_lcdAgentCancelled ? QString() : status;
     m_busy = false;
     m_change.reset();
     emit changed();
+    emit lcdGenerationFinished(success);
 }
 
 void Backend::applyLcdDesign(int channel) {
