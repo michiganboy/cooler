@@ -1,7 +1,10 @@
 #include "backend.h"
 
 #include <QColor>
-#include <QDesktopServices>
+#include <QFileInfo>
+#include <QHttpMultiPart>
+#include <QJsonArray>
+#include <QUuid>
 #include <QDir>
 #include <QEventLoopLocker>
 #include <QFile>
@@ -42,6 +45,11 @@ void bound(QNetworkReply *reply) {
 
 Backend::Backend(QObject *parent) : QObject(parent), m_status("checking") {
     m_network.setProxy(QNetworkProxy::NoProxy);
+    connect(&m_picker, &PortalFilePicker::openSelected, this, &Backend::uploadLcdImage);
+    connect(&m_picker, &PortalFilePicker::failed, this, [this] {
+        m_status = "picker";
+        emit changed();
+    });
 }
 
 double Backend::readCpu(const QString &root) {
@@ -138,16 +146,8 @@ void Backend::apply(int channel, const QString &path, QJsonObject values, bool s
     const auto target = m_channels.at(channel).toMap();
     values.insert("deviceId", target.value("device").toString());
     values.insert("channelId", target.value("id").toInt());
-    m_busy = true;
-    m_status = "applying";
-    emit changed();
-    auto *reply = m_network.post(request(path), QJsonDocument(values).toJson(QJsonDocument::Compact));
-    auto *locker = new QEventLoopLocker;
-    connect(reply, &QObject::destroyed, this, [locker] { delete locker; });
-    bound(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, selectStatic, values] {
-        const bool ok = reply->error() == QNetworkReply::NoError;
-        const bool applied = response(reply).value("status").toInt() == 1 && ok;
+    startChange();
+    sendJson(path, values, [this, selectStatic, values](bool applied) {
         if (!applied || !selectStatic) {
             finishChange(applied);
             return;
@@ -155,20 +155,31 @@ void Backend::apply(int channel, const QString &path, QJsonObject values, bool s
 
         const QJsonObject profile{{"deviceId", values.value("deviceId")},
                                   {"channelId", values.value("channelId")}, {"profile", "static"}};
-        auto *effect = m_network.post(request("/api/color"), QJsonDocument(profile).toJson(QJsonDocument::Compact));
-        auto *effectLocker = new QEventLoopLocker;
-        connect(effect, &QObject::destroyed, this, [effectLocker] { delete effectLocker; });
-        bound(effect);
-        connect(effect, &QNetworkReply::finished, this, [this, effect] {
-            const bool ok = effect->error() == QNetworkReply::NoError;
-            finishChange(response(effect).value("status").toInt() == 1 && ok);
-        });
+        sendJson("/api/color", profile, [this](bool ok) { finishChange(ok); });
+    });
+}
+
+void Backend::startChange() {
+    m_change = std::make_unique<QEventLoopLocker>();
+    m_busy = true;
+    m_status = "applying";
+    emit changed();
+}
+
+void Backend::sendJson(const QString &path, const QJsonObject &body,
+                       std::function<void(bool)> done, const QByteArray &verb) {
+    auto *reply = m_network.sendCustomRequest(request(path), verb, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    bound(reply);
+    connect(reply, &QNetworkReply::finished, this, [reply, done = std::move(done)] {
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        done(response(reply).value("status").toInt() == 1 && ok);
     });
 }
 
 void Backend::finishChange(bool success) {
     m_status = success ? "applied" : "failed";
     m_busy = false;
+    m_change.reset();
     refresh();
 }
 
@@ -205,13 +216,103 @@ void Backend::display(int channel, int mode) {
         apply(channel, "/api/lcd", {{"mode", mode}});
 }
 
-void Backend::dashboard(const QString &page) {
-    if (page == "/temperatureGraphs")
-        QDesktopServices::openUrl(QUrl(origin + page));
+void Backend::fanSettings(int channel, bool fixed, int low, int medium, int high) {
+    const auto target = m_channels.value(channel).toMap();
+    if (m_busy || !target.value("fan").toBool() || low < 20 || low > 100
+        || (!fixed && (medium < low || high < medium || high > 100)))
+        return;
+
+    const QString profile = fixed ? QString("CoolerFixed%1").arg(low)
+        : QString("CoolerCurve%1X%2X%3").arg(low).arg(medium).arg(high);
+    const QJsonArray points{
+        QJsonObject{{"x", 0}, {"y", low}},
+        QJsonObject{{"x", 35}, {"y", low}},
+        QJsonObject{{"x", 55}, {"y", fixed ? low : medium}},
+        QJsonObject{{"x", 70}, {"y", fixed ? low : high}},
+        QJsonObject{{"x", 85}, {"y", fixed ? low : 100}},
+        QJsonObject{{"x", 100}, {"y", fixed ? low : 100}}
+    };
+
+    startChange();
+    // An existing profile also works. Updating the points must succeed before
+    // the channel moves away from the curve it is currently using.
+    sendJson("/api/temperatures/new", {{"profile", profile}, {"sensor", 0}, {"static", true}},
+             [this, target, profile, points](bool) {
+        sendJson("/api/temperatures/updateGraph",
+                 {{"profile", profile}, {"updateType", 1}, {"points", points}},
+                 [this, target, profile](bool saved) {
+            if (!saved) {
+                finishChange(false);
+                return;
+            }
+            sendJson("/api/speed", {{"deviceId", target.value("device").toString()},
+                                    {"channelId", target.value("id").toInt()}, {"profile", profile}},
+                     [this](bool ok) { finishChange(ok); });
+        }, "PUT");
+    });
 }
 
-void Backend::deviceDashboard(int channel) {
+void Backend::chooseLcdImage(int channel) {
     const auto target = m_channels.value(channel).toMap();
-    if (target.value("lcd").toBool())
-        QDesktopServices::openUrl(QUrl(origin + "/device/" + target.value("device").toString()));
+    if (m_busy || !target.value("lcd").toBool())
+        return;
+    m_imageTarget = target;
+    m_picker.openImage();
+}
+
+void Backend::uploadLcdImage(const QUrl &url) {
+    const auto target = m_imageTarget;
+    if (m_busy || !target.value("lcd").toBool())
+        return;
+
+    const QString path = url.toLocalFile();
+    const QFileInfo info(path);
+    const auto extension = info.suffix().toLower();
+    const QMap<QString, QString> formats{{"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"},
+                                         {"webp", "image/webp"}, {"bmp", "image/bmp"}};
+    auto multi = std::make_unique<QHttpMultiPart>(QHttpMultiPart::FormDataType);
+    auto *file = new QFile(path, multi.get());
+    if (!formats.contains(extension) || !info.isFile() || info.size() > 5 * 1024 * 1024 - 4096
+        || !file->open(QIODevice::ReadOnly)) {
+        m_status = "image";
+        emit changed();
+        return;
+    }
+
+    const auto imageName = QString("Cooler%1").arg(QUuid::createUuid().toString(QUuid::Id128));
+    QHttpPart part;
+    part.setHeader(QNetworkRequest::ContentTypeHeader, formats.value(extension));
+    part.setHeader(QNetworkRequest::ContentDispositionHeader,
+                   QString("form-data; name=\"animationFile\"; filename=\"%1.%2\"").arg(imageName, extension));
+    part.setBodyDevice(file);
+    multi->append(part);
+
+    startChange();
+    auto upload = request("/api/lcd/upload");
+    upload.setHeader(QNetworkRequest::ContentTypeHeader, QVariant());
+    upload.setTransferTimeout(15000);
+    auto *reply = m_network.post(upload, multi.release());
+    file->parent()->setParent(reply);
+    bound(reply);
+    connect(reply, &QNetworkReply::finished, this, [this, reply, target, imageName] {
+        const bool ok = reply->error() == QNetworkReply::NoError;
+        if (response(reply).value("status").toInt() != 1 || !ok) {
+            finishChange(false);
+            return;
+        }
+
+        const QJsonObject channel{{"deviceId", target.value("device").toString()},
+                                  {"channelId", target.value("id").toInt()}};
+        auto settings = channel;
+        settings.insert("image", imageName);
+        sendJson("/api/lcd/image", settings, [this, channel](bool selected) {
+            if (!selected) {
+                finishChange(false);
+                return;
+            }
+            auto mode = channel;
+            mode.insert("mode", 10);
+            sendJson("/api/lcd", mode, [this](bool applied) { finishChange(applied); });
+        });
+    });
 }

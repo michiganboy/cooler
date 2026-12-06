@@ -6,7 +6,7 @@ import QtQuick.Layouts
 ApplicationWindow {
     id: win
     width: 720
-    height: 620
+    height: 585
     minimumWidth: 580
     minimumHeight: 460
     visible: true
@@ -28,6 +28,18 @@ ApplicationWindow {
         return value >= 0 ? value.toLocaleString(Qt.locale(translator.language), "f", 1) + " °C" : "—"
     }
 
+    function editFan(fixed) {
+        fanEditor.fixed = fixed
+        const profile = win.channel.profile || ""
+        const fixedProfile = /^CoolerFixed(\d+)$/.exec(profile)
+        const customProfile = /^CoolerCurve(\d+)X(\d+)X(\d+)$/.exec(profile)
+        slowSpeed.value = fixed ? (fixedProfile ? Number(fixedProfile[1]) : 70)
+                                : (customProfile ? Number(customProfile[1]) : 30)
+        mediumSpeed.value = customProfile ? Number(customProfile[2]) : 50
+        highSpeed.value = customProfile ? Number(customProfile[3]) : 75
+        fanEditor.open()
+    }
+
     function chooseLedColor() {
         ledHex.text = win.channel.color || "#ffffff"
         ledColor.open()
@@ -37,17 +49,23 @@ ApplicationWindow {
     Timer {
         interval: 4000
         repeat: true
-        running: win.active && win.visible && !ledColor.opened
+        running: win.active && win.visible && !ledColor.opened && !fanEditor.opened
         onTriggered: backend.refresh()
     }
-    Shortcut { sequence: "Space"; enabled: !help.opened && !ledColor.opened && !backend.busy; onActivated: backend.refresh() }
-    Shortcut { sequence: "?"; enabled: !ledColor.opened; onActivated: help.opened ? help.close() : help.open() }
-    Shortcut { sequence: "Q"; enabled: !help.opened && !ledColor.opened; onActivated: win.close() }
+    Shortcut { sequence: "Space"; enabled: !help.opened && !ledColor.opened && !fanEditor.opened && !backend.busy; onActivated: backend.refresh() }
+    Shortcut { sequence: "?"; enabled: !ledColor.opened && !fanEditor.opened; onActivated: help.opened ? help.close() : help.open() }
+    Shortcut { sequence: "Q"; enabled: !help.opened && !ledColor.opened && !fanEditor.opened; onActivated: win.close() }
 
     Shortcut {
         sequence: "L"
-        enabled: !!win.channel.rgb && !backend.busy && !help.opened && !ledColor.opened
+        enabled: !!win.channel.rgb && !backend.busy && !help.opened && !ledColor.opened && !fanEditor.opened
         onActivated: win.chooseLedColor()
+    }
+
+    Shortcut {
+        sequence: "C"
+        enabled: !!win.channel.fan && !backend.busy && !help.opened && !ledColor.opened && !fanEditor.opened
+        onActivated: win.editFan(false)
     }
 
     component Action: Button {
@@ -75,10 +93,17 @@ ApplicationWindow {
                 Layout.margins: 24
                 spacing: 16
 
-                Label {
-                    text: "Corsair iCUE LINK"
-                    font.pixelSize: 26
-                    font.bold: true
+                ColumnLayout {
+                    spacing: 3
+                    Label {
+                        text: "Cooler"
+                        font.pixelSize: 32
+                        font.bold: true
+                    }
+                    Label {
+                        text: "Corsair iCUE LINK"
+                        color: Qt.alpha(theme.foreground, 0.78)
+                    }
                 }
 
                 RowLayout {
@@ -96,7 +121,8 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             implicitHeight: 86
                             radius: theme.radius
-                            color: Qt.alpha(theme.foreground, 0.08)
+                            color: Qt.alpha(theme.accent, 0.09)
+                            border.color: Qt.alpha(theme.accent, 0.20)
                             ColumnLayout {
                                 anchors.fill: parent
                                 anchors.margins: 12
@@ -147,57 +173,145 @@ ApplicationWindow {
                         case "applying": return qsTr("Applying setting…")
                         case "applied": return qsTr("Setting applied.")
                         case "failed": return qsTr("OpenLinkHub rejected the setting or did not respond.")
+                        case "picker": return qsTr("The system file picker could not open.")
+                        case "image": return qsTr("Choose a GIF, JPEG, WebP, or BMP file under 5 MB.")
                         }
                         return ""
                     }
                     visible: text.length > 0
                 }
 
-                Heading { text: qsTr("Fan curve") }
-                RowLayout {
+                TabBar {
+                    id: controls
                     Layout.fillWidth: true
-                    enabled: !!win.channel.fan && !backend.busy
-                    Repeater {
-                        model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
-                        delegate: Action {
-                            required property int index
-                            required property string modelData
-                            text: modelData
-                            flat: win.channel.profile !== ["Quiet", "Normal", "Performance"][index]
-                            onClicked: backend.preset(selector.currentIndex, index)
+                    TabButton { text: qsTr("Cooling") }
+                    TabButton { text: qsTr("Lighting") }
+                    TabButton { text: qsTr("LCD") }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    visible: controls.currentIndex === 0
+                    Heading { text: qsTr("Fan curve") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: !!win.channel.fan && !backend.busy
+                        Repeater {
+                            model: [qsTr("Quiet"), qsTr("Balanced"), qsTr("Performance")]
+                            delegate: Action {
+                                required property int index
+                                required property string modelData
+                                text: modelData
+                                flat: win.channel.profile !== ["Quiet", "Normal", "Performance"][index]
+                                onClicked: backend.preset(selector.currentIndex, index)
+                            }
                         }
                     }
-                }
 
-                Heading { text: qsTr("Lighting and LCD") }
-                RowLayout {
-                    Layout.fillWidth: true
-                    ComboBox {
-                        Material.roundedScale: theme.radius
-                        enabled: !!win.channel.rgb && !backend.busy
-                        displayText: qsTr("LED effect")
-                        Layout.preferredWidth: 190
-                        implicitContentWidthPolicy: ComboBox.WidestText
-                        model: [qsTr("Off"), qsTr("Solid"), qsTr("Rainbow")]
-                        onActivated: index => backend.lighting(selector.currentIndex, index)
+                    RowLayout {
+                        enabled: !!win.channel.fan && !backend.busy
+                        Action { text: qsTr("Fixed speed"); onClicked: win.editFan(true) }
+                        Action { text: qsTr("Custom curve"); onClicked: win.editFan(false) }
                     }
-                    ComboBox {
-                        Material.roundedScale: theme.radius
-                        enabled: !!win.channel.lcd && !backend.busy
-                        displayText: qsTr("LCD display")
-                        Layout.preferredWidth: 230
-                        implicitContentWidthPolicy: ComboBox.WidestText
-                        model: [qsTr("Coolant temperature"), qsTr("CPU temperature"), qsTr("GPU temperature"), qsTr("Combined"), qsTr("Clock")]
-                        onActivated: index => backend.display(selector.currentIndex, [0, 2, 3, 4, 9][index])
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Select a fan channel to adjust its speed or curve.")
+                        wrapMode: Text.Wrap
+                        visible: !win.channel.fan
                     }
                 }
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    enabled: win.channels.length > 0
-                    Action { text: qsTr("Fixed speed and custom curves"); onClicked: backend.dashboard("/temperatureGraphs") }
-                    Action { text: qsTr("LED colors"); enabled: !!win.channel.rgb && !backend.busy; onClicked: win.chooseLedColor() }
-                    Action { text: qsTr("LCD images"); enabled: !!win.channel.lcd; onClicked: backend.deviceDashboard(selector.currentIndex) }
+                    visible: controls.currentIndex === 1
+                    Heading { text: qsTr("Lighting") }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        ComboBox {
+                            Material.roundedScale: theme.radius
+                            enabled: !!win.channel.rgb && !backend.busy
+                            displayText: qsTr("LED effect")
+                            Layout.preferredWidth: 190
+                            implicitContentWidthPolicy: ComboBox.WidestText
+                            model: [qsTr("Off"), qsTr("Solid"), qsTr("Rainbow")]
+                            onActivated: index => backend.lighting(selector.currentIndex, index)
+                        }
+                        Action { text: qsTr("LED colors"); enabled: !!win.channel.rgb && !backend.busy; onClicked: win.chooseLedColor() }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: controls.currentIndex === 2
+                    Heading { text: qsTr("LCD display") }
+                    RowLayout {
+                        ComboBox {
+                            Material.roundedScale: theme.radius
+                            enabled: !!win.channel.lcd && !backend.busy
+                            displayText: qsTr("LCD display")
+                            Layout.preferredWidth: 230
+                            implicitContentWidthPolicy: ComboBox.WidestText
+                            model: [qsTr("Coolant temperature"), qsTr("CPU temperature"), qsTr("GPU temperature"), qsTr("Combined"), qsTr("Clock")]
+                            onActivated: index => backend.display(selector.currentIndex, [0, 2, 3, 4, 9][index])
+                        }
+
+                        Action { text: qsTr("Choose LCD image"); enabled: !!win.channel.lcd && !backend.busy; onClicked: backend.chooseLcdImage(selector.currentIndex) }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Select the cooler’s LCD channel to change the display.")
+                        wrapMode: Text.Wrap
+                        visible: !win.channel.lcd
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: fanEditor
+        property bool fixed: true
+        anchors.centerIn: Overlay.overlay
+        modal: true
+        focus: true
+        padding: 24
+        background: Rectangle {
+            color: theme.background
+            border.color: theme.accent
+            radius: theme.radius
+        }
+        contentItem: ColumnLayout {
+            implicitWidth: 380
+            spacing: 10
+            LayoutMirroring.enabled: win.rightToLeft
+            LayoutMirroring.childrenInherit: true
+            Heading { text: fanEditor.fixed ? qsTr("Fixed speed") : qsTr("Custom curve") }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: fanEditor.fixed ? qsTr("Run this fan at a constant duty percentage.")
+                                     : qsTr("Set fan duty at three CPU temperatures. The fan ramps to 100% at 85 °C.")
+            }
+            GridLayout {
+                columns: 2
+                Label { text: fanEditor.fixed ? qsTr("Fan duty (%)") : qsTr("35 °C and below (%)") }
+                SpinBox { id: slowSpeed; from: 20; to: 100; editable: true; Material.roundedScale: theme.radius }
+                Label { text: qsTr("55 °C (%)"); visible: !fanEditor.fixed }
+                SpinBox { id: mediumSpeed; from: slowSpeed.value; to: 100; editable: true; visible: !fanEditor.fixed; Material.roundedScale: theme.radius }
+                Label { text: qsTr("70 °C (%)"); visible: !fanEditor.fixed }
+                SpinBox { id: highSpeed; from: mediumSpeed.value; to: 100; editable: true; visible: !fanEditor.fixed; Material.roundedScale: theme.radius }
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignTrailing
+                Action { text: qsTr("Cancel"); onClicked: fanEditor.close() }
+                Action {
+                    text: qsTr("Apply")
+                    enabled: !backend.busy
+                    onClicked: {
+                        backend.fanSettings(selector.currentIndex, fanEditor.fixed, slowSpeed.value, mediumSpeed.value, highSpeed.value)
+                        fanEditor.close()
+                    }
                 }
             }
         }
@@ -301,6 +415,7 @@ ApplicationWindow {
             LayoutMirroring.enabled: win.rightToLeft
             LayoutMirroring.childrenInherit: true
             Heading { text: qsTr("Keyboard shortcuts") }
+            Label { text: qsTr("%1 · Edit fan curve").arg("C") }
             Label { text: qsTr("%1 · LED colors").arg("L") }
             Label { text: qsTr("%1 · Refresh").arg("Space") }
             Label { text: qsTr("%1 · Show shortcuts").arg("?") }

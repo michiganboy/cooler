@@ -1,6 +1,11 @@
 #pragma once
 
+#include "portalfilepicker.h"
+
+#include <QEventLoopLocker>
 #include <QJsonObject>
+#include <functional>
+#include <memory>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QVariantList>
@@ -24,8 +29,8 @@ public:
     Q_INVOKABLE void solidColor(int channel, const QString &hex);
     Q_INVOKABLE void lighting(int channel, int effect);
     Q_INVOKABLE void display(int channel, int mode);
-    Q_INVOKABLE void dashboard(const QString &page);
-    Q_INVOKABLE void deviceDashboard(int channel);
+    Q_INVOKABLE void fanSettings(int channel, bool fixed, int low, int medium, int high);
+    Q_INVOKABLE void chooseLcdImage(int channel);
 
 signals:
     void changed();
@@ -33,6 +38,13 @@ signals:
 private:
     void apply(int channel, const QString &path, QJsonObject values, bool selectStatic = false);
     void finishChange(bool success);
+    void startChange();
+    void sendJson(const QString &path, const QJsonObject &body,
+                  std::function<void(bool)> done, const QByteArray &verb = "POST");
+    void uploadLcdImage(const QUrl &url);
+    PortalFilePicker m_picker;
+    QVariantMap m_imageTarget;
+    std::unique_ptr<QEventLoopLocker> m_change;
     void loadChannels(const QJsonObject &devices);
     QNetworkAccessManager m_network;
     QVariantList m_channels;

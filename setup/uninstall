@@ -1,0 +1,72 @@
+#!/usr/bin/bash
+set -euo pipefail
+
+unit=/etc/systemd/system/OpenLinkHub.service
+rules=/etc/udev/rules.d/99-cooler-openlinkhub.rules
+backend=/opt/OpenLinkHub
+
+remove_backend() {
+    if [[ ! -e $rules && ! -e $unit && ! -e $backend ]]; then
+        return
+    fi
+    if [[ ! -f $rules || ! -f $unit || ! -f $backend/OpenLinkHub.service ]]         || ! cmp -s "$unit" "$backend/OpenLinkHub.service"; then
+        echo 'The OpenLinkHub installation differs from the one Cooler installed. Leaving it in place.' >&2
+        exit 1
+    fi
+
+    systemctl disable --now OpenLinkHub.service
+    rm -f -- "$unit" "$rules"
+    systemctl daemon-reload
+    udevadm control --reload-rules
+    for device in /sys/class/hidraw/hidraw*; do
+        if grep -Eq '^HID_ID=0003:00001B1C:00000C(3F|4E)$' "$device/device/uevent"; then
+            udevadm trigger --action=change "$device"
+        fi
+    done
+    udevadm settle --timeout=30
+    rm -rf -- "$backend"
+    if getent passwd openlinkhub >/dev/null; then
+        userdel openlinkhub
+    fi
+    if getent group openlinkhub >/dev/null; then
+        groupdel openlinkhub
+    fi
+}
+
+if [[ ${1:-} == --system && $EUID -eq 0 ]]; then
+    remove_backend
+    exit
+fi
+
+if [[ $EUID -eq 0 || $# -ne 0 ]]; then
+    echo 'Run setup/uninstall as your desktop user, without arguments.' >&2
+    exit 1
+fi
+
+config=$HOME/.config/omarchy/shell.json
+plugin=$HOME/.config/omarchy/plugins/james.cooler
+
+# Check and stage the config edit before changing the system.
+if [[ -f $config ]] && jq -e 'any(.. | strings; . == "james.cooler")' "$config" >/dev/null; then
+    updated=$(mktemp --tmpdir="$(dirname "$config")" .cooler-uninstall.XXXXXXXX)
+    trap 'rm -f -- "$updated"' EXIT
+    jq '
+        if (.bar.layout | type) == "object" then
+            .bar.layout |= with_entries(.value |= map(select(. != "james.cooler" and .id? != "james.cooler")))
+        else . end
+        | if (.plugins | type) == "object" then del(.plugins["james.cooler"]) else . end
+    ' "$config" > "$updated"
+    chmod --reference="$config" "$updated"
+fi
+
+if [[ -e $rules || -e $unit || -e $backend ]]; then
+    sudo /usr/bin/bash "$(realpath "$0")" --system
+fi
+
+if [[ -n ${updated:-} ]]; then
+    mv -f -- "$updated" "$config"
+fi
+rm -f -- "$plugin/BarWidget.qml" "$plugin/manifest.json"     "$plugin/i18n/en.json" "$plugin/i18n/da.json" "$plugin/i18n/ar.json"     "$HOME/.local/bin/cooler"     "$HOME/.local/share/applications/cooler.desktop"     "$HOME/.local/share/icons/hicolor/scalable/apps/cooler.svg"     "$HOME/.local/share/licenses/cooler/LICENSE"
+rm -rf -- "$HOME/.cache/cooler" "$HOME/.cache/cooler_tests"
+rmdir -- "$plugin/i18n" "$plugin" "$HOME/.local/share/licenses/cooler" 2>/dev/null || true
+omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
