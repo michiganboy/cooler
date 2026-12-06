@@ -54,6 +54,7 @@ ApplicationWindow {
         ? (lcdDraftMode === 100 && backend.lcdDesign.start ? backend.lcdDesign : lcd.lcdArc || ({})) : ({})
     readonly property real gaugeTemperature: lcdGauge.sensor === 0 ? backend.cpu
         : lcdGauge.sensor === 1 ? (lcd.gpuTemperature ?? -1) : (lcd.temperature ?? -1)
+    readonly property bool roomyLcdLayout: width >= 820 && height >= 535
     readonly property bool lcdShowsImage: lcdMode === 10 || lcdMode === 102
     readonly property bool editingLcdImage: lcdShowsImage && backend.lcdMediaSize.width > 0
     readonly property bool hasOverlayImage: lcdShowsImage && (editingLcdImage
@@ -323,7 +324,7 @@ ApplicationWindow {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         Layout.preferredWidth: 1
-        Layout.preferredHeight: 34
+        Layout.preferredHeight: win.roomyLcdLayout ? 37 : 34
         topInset: 0
         bottomInset: 0
         leftPadding: 6
@@ -671,9 +672,9 @@ ApplicationWindow {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.margins: 26
-                    Layout.topMargin: win.section === 2 ? 18 : 26
+                    Layout.topMargin: win.section === 2 ? (win.roomyLcdLayout ? 20 : 18) : 26
                     Layout.bottomMargin: win.section === 2 ? 14 : 26
-                    spacing: win.section === 2 ? 10 : 14
+                    spacing: win.section === 2 ? (win.roomyLcdLayout ? 11 : 10) : 14
 
                     Heading {
                         font.pixelSize: 30
@@ -1216,7 +1217,7 @@ ApplicationWindow {
                                 id: lcdPanel
                                 anchors.fill: parent
                                 anchors.margins: 14
-                                spacing: 10
+                                spacing: win.roomyLcdLayout ? 12 : 10
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Heading { text: qsTr("LCD preview") }
@@ -1226,7 +1227,7 @@ ApplicationWindow {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 22
+                                    spacing: win.roomyLcdLayout ? 26 : 22
                                     LcdPreview {
                                         id: lcdPreview
                                         objectName: "lcdPreview"
@@ -1300,12 +1301,12 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 0
                                         Layout.alignment: Qt.AlignVCenter
-                                        spacing: 5
+                                        spacing: win.roomyLcdLayout ? 8 : 5
                                         GridLayout {
                                             Layout.fillWidth: true
                                             columns: 2
-                                            rowSpacing: 6
-                                            columnSpacing: 6
+                                            rowSpacing: win.roomyLcdLayout ? 9 : 6
+                                            columnSpacing: win.roomyLcdLayout ? 10 : 6
                                             enabled: win.lcdIndex >= 0 && !backend.busy
                                             CompactLcdAction {
                                                 text: qsTr("Choose image")
