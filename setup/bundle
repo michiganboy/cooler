@@ -25,7 +25,7 @@ cp -- build/cooler share/cooler.desktop share/cooler.svg share/cooler.svg.tpl LI
     setup/install setup/install-hardware setup/install-icons setup/uninstall "$stage/cooler-bundle/"
 cp -r -- plugin "$stage/cooler-bundle/"
 mkdir -p "$stage/cooler-bundle/share"
-cp -- share/screenshot.png "$stage/cooler-bundle/share/"
+cp -r -- share/screenshots "$stage/cooler-bundle/share/"
 cp -- "$release/engine.tar.gz" "$stage/cooler-bundle/"
 cp -- "$release/source.tar.gz" "$stage/cooler-bundle/hardware-source.tar.gz"
 tar -xOf "$release/source.tar.gz" OpenLinkHub-0.9.6/LICENSE > "$stage/cooler-bundle/hardware-LICENSE"

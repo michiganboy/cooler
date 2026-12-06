@@ -1,6 +1,6 @@
 # Cooler
 
-![Cooler on Omarchy](share/screenshot.png)
+![Cooler lighting tab on Omarchy](share/screenshots/lighting.png)
 
 Cooler monitors CPU temperature and controls Corsair iCUE LINK hardware through a bundled hardware engine based on OpenLinkHub 0.9.6. Click the temperature in the Omarchy top bar or open **Cooler** from Super+Space.
 
@@ -25,6 +25,14 @@ The app and top bar show CPU, GPU, and coolant temperatures. Hover over the top-
 | A | Generate a visual from the LCD tab |
 | ? | Show keyboard shortcuts |
 | Q | Close the window |
+
+## Screenshots
+
+![Cooling tab with the Balanced fan curve and live fan speeds](share/screenshots/cooling.png)
+
+![LCD tab with a circular preview and a live CPU temperature overlay](share/screenshots/lcd.png)
+
+![Omarchy top-bar widget and its hover popup with temperatures, pump speed, and fan speeds by hub](share/screenshots/bar-tooltip.png)
 
 ## AI visuals
 
