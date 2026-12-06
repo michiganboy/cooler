@@ -271,26 +271,26 @@ ApplicationWindow {
         readonly property string reading: rpm >= 0
             ? rpm.toLocaleString(Qt.locale(translator.language), "f", 0) : "—"
         readonly property string speedText: rpm >= 0 ? qsTr("%1 RPM").arg(reading) : "—"
-        spacing: 2
+        spacing: 5
 
         Accessible.role: Accessible.StaticText
         Accessible.name: channel ? win.channelName(channel) + ", " + speedText : ""
 
         Rectangle {
-            Layout.preferredWidth: 49
-            Layout.preferredHeight: 49
+            Layout.preferredWidth: 72
+            Layout.preferredHeight: 72
             Layout.alignment: Qt.AlignHCenter
             radius: width / 2
-            color: Qt.alpha(theme.accent, tile.rpm > 0 ? 0.08 : 0.025)
-            border.color: tile.rpm > 0 ? Qt.alpha(theme.accent, 0.40) : win.lineColor
+            color: Qt.alpha(theme.foreground, tile.rpm > 0 ? 0.07 : 0.025)
+            border.color: tile.rpm > 0 ? Qt.alpha(theme.foreground, 0.24) : win.lineColor
 
             Canvas {
                 id: rotor
                 objectName: tile.objectName + "/rotor"
                 anchors.centerIn: parent
-                width: 42
-                height: 42
-                readonly property color blades: tile.rpm > 0 ? theme.accent : win.mutedColor
+                width: 60
+                height: 60
+                readonly property color blades: tile.rpm > 0 ? theme.foreground : win.mutedColor
                 onBladesChanged: requestPaint()
                 onPaint: {
                     const ctx = getContext("2d")
@@ -324,7 +324,7 @@ ApplicationWindow {
         Caption {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: 10
+            font.pixelSize: 11
             text: tile.channel ? qsTr("Channel %1").arg(tile.channel.id) : ""
         }
 
@@ -332,7 +332,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
-            font.pixelSize: 14
+            font.pixelSize: 17
             font.bold: true
             text: tile.reading
         }
@@ -876,11 +876,9 @@ ApplicationWindow {
                                     Caption { text: "RPM" }
                                 }
 
-                                GridLayout {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    columns: width >= 540 ? 2 : 1
-                                    columnSpacing: 10
-                                    rowSpacing: 8
+                                    spacing: 10
 
                                     Repeater {
                                         // Use counts so RPM refreshes don't recreate the tiles.
@@ -890,7 +888,6 @@ ApplicationWindow {
                                             required property int index
                                             readonly property var members: win.fanHubs[index] || []
                                             Layout.fillWidth: true
-                                            Layout.preferredWidth: 280
                                             Layout.minimumWidth: 0
                                             Layout.alignment: Qt.AlignTop
                                             implicitHeight: hubContents.implicitHeight + 16
@@ -898,26 +895,30 @@ ApplicationWindow {
                                             border.color: win.lineColor
                                             color: win.color
 
-                                            ColumnLayout {
+                                            GridLayout {
                                                 id: hubContents
                                                 anchors.fill: parent
                                                 anchors.margins: 8
-                                                spacing: 6
+                                                columns: width >= 530 ? 2 : 1
+                                                columnSpacing: 8
+                                                rowSpacing: 6
                                                 Caption {
+                                                    Layout.preferredWidth: hubContents.columns === 2 ? 56 : implicitWidth
+                                                    Layout.alignment: Qt.AlignVCenter
                                                     text: hubMonitor.members.length > 0 ? qsTr("Hub %1").arg(hubMonitor.members[0].hub) : ""
                                                 }
                                                 GridLayout {
                                                     Layout.fillWidth: true
-                                                    columns: Math.max(1, Math.min(5, hubMonitor.members.length))
-                                                    columnSpacing: 5
-                                                    rowSpacing: 8
+                                                    columns: Math.max(1, Math.min(hubMonitor.members.length, Math.floor((width + 8) / 84)))
+                                                    columnSpacing: 8
+                                                    rowSpacing: 12
                                                     Repeater {
                                                         model: hubMonitor.members.length
                                                         delegate: FanTile {
                                                             required property int index
                                                             channel: hubMonitor.members[index]
                                                             Layout.fillWidth: true
-                                                            Layout.preferredWidth: 52
+                                                            Layout.preferredWidth: 76
                                                         }
                                                     }
                                                 }
