@@ -220,6 +220,8 @@ ApplicationWindow {
         case "aiMissingCli": return qsTr("The selected agent’s command could not be started.")
         case "aiFailed": return qsTr("The agent stopped before finishing. Check its sign-in and available tools.")
         case "aiNoOutput": return qsTr("The agent did not return a usable result. Check that it has the tools for this output.")
+        case "aiImageLimit": return qsTr("The agent reported a usage limit. Try again after it resets.")
+        case "aiImageUnavailable": return qsTr("The selected agent reported that its image tool is unavailable for this session.")
         case "aiNoImage": return qsTr("The agent did not produce an image. Check that image generation is available.")
         case "aiReady": return qsTr("Preview ready. Select Apply to LCD to use it.")
         default: return ""

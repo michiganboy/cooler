@@ -166,5 +166,7 @@
   "Uses your Omarchy agent’s image tools.": "يستخدم أدوات الصور لدى وكيل Omarchy.",
   "Reading overlay": "طبقة القراءات",
   "No overlay": "بدون طبقة",
-  "Image with readings": "صورة مع قراءات"
+  "Image with readings": "صورة مع قراءات",
+  "The agent reported a usage limit. Try again after it resets.": "أبلغ الوكيل عن بلوغ حد الاستخدام. حاول مجددًا بعد إعادة ضبطه.",
+  "The selected agent reported that its image tool is unavailable for this session.": "أبلغ الوكيل المحدد أن أداة الصور غير متاحة في هذه الجلسة."
 }

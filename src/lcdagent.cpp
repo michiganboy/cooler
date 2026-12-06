@@ -39,6 +39,12 @@ QFileInfo generatedStill(const QDir &job, bool codex) {
     const QFileInfo requested(job.filePath("lcd.png"));
     if (!usableStillFormat(requested, directory).isEmpty())
         return requested;
+    const auto outputs = job.entryInfoList({"*.png", "*.jpg", "*.jpeg", "*.webp"},
+                                           QDir::Files | QDir::NoSymLinks, QDir::Time);
+    for (const auto &output : outputs) {
+        if (!usableStillFormat(output, directory).isEmpty())
+            return output;
+    }
     if (!codex)
         return {};
 
@@ -57,6 +63,16 @@ QFileInfo generatedStill(const QDir &job, bool codex) {
             newest = candidate;
     }
     return newest;
+}
+
+QString imageGenerationFailure(const QByteArray &output) {
+    const auto message = output.toLower();
+    if (message.contains("rate limit") || message.contains("usage limit") || message.contains("too many requests"))
+        return "aiImageLimit";
+    if (message.contains("image_gen tool is not available") || message.contains("image generation is unavailable")
+        || message.contains("image generation tool is unavailable") || message.contains("image generation is not enabled"))
+        return "aiImageUnavailable";
+    return "aiNoImage";
 }
 }
 
@@ -193,20 +209,20 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
                "at most 4096 by 4096 pixels and 16 MiB. Compose it for a circular display. "
                "If the image tool is unavailable, stop without creating a file. Do not substitute a drawing made with code.";
     }
+    if (!dashboard && agent == "codex")
+        task.prepend("$imagegen. Call Codex's built-in image_gen tool now. The user has requested generation. ");
     command << (task + "\nWork only in the supplied empty working directory. Do not access hardware, install tools, "
                           "or alter settings. Do not open a browser or terminal.\n\nArtwork request:\n" + prompt.trimmed());
 
     auto *process = m_lcdAgent = new QProcess(this);
     const auto outputText = std::make_shared<QByteArray>();
-    if (dashboard) {
-        connect(process, &QProcess::readyReadStandardOutput, this, [process, outputText] {
-            outputText->append(process->readAllStandardOutput());
-            if (outputText->size() > 64 * 1024)
-                process->kill();
-        });
-    } else {
-        process->setStandardOutputFile(QProcess::nullDevice());
-    }
+    connect(process, &QProcess::readyReadStandardOutput, this, [process, outputText, dashboard] {
+        const auto bytes = process->readAllStandardOutput();
+        if (dashboard && outputText->size() + bytes.size() > 64 * 1024)
+            process->kill();
+        else
+            *outputText = (*outputText + bytes).right(64 * 1024);
+    });
     process->setStandardErrorFile(QProcess::nullDevice());
     connect(process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart)
@@ -234,7 +250,7 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
             const auto output = generatedStill(job, agent == "codex");
             const auto format = usableStillFormat(output, job.canonicalPath());
             if (format.isEmpty()) {
-                completeLcdGeneration("aiNoImage");
+                completeLcdGeneration(imageGenerationFailure(*outputText + process->readAllStandardOutput()));
                 return;
             }
             if (!m_generatedMedia)
@@ -271,6 +287,11 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
     if (agent == "codex") {
         for (const auto &file : {"auth.json", "config.toml"})
             copyConfig(QDir(root).filePath(file), QString(".codex/") + file);
+        if (!dashboard) {
+            const auto skill = QStringLiteral("skills/.system/imagegen/");
+            for (const auto &file : {"SKILL.md", "references/prompting.md", "references/sample-prompts.md"})
+                copyConfig(hostHome.filePath(".codex/" + skill + file), ".codex/" + skill + file);
+        }
     } else if (agent == "claude") {
         for (const auto &file : {".credentials.json", "settings.json", "settings.local.json", ".claude.json"})
             copyConfig(QDir(root).filePath(file), QString(".claude/") + file);
@@ -310,6 +331,8 @@ void Backend::runLcdAgent(const QString &agent, const QString &kind, const QStri
              << "--chdir" << "/tmp/cooler-agent" << "--setenv" << "TMPDIR" << "/tmp/cooler-agent"
              << "--setenv" << "HOME" << "/tmp/cooler-agent/home"
              << "--setenv" << "PATH" << "/usr/bin:/bin";
+    if (agent == "codex")
+        isolated << "--setenv" << "CODEX_HOME" << "/tmp/cooler-agent/home/.codex";
     const auto executable = QFileInfo(binary).canonicalFilePath();
     if (!executable.startsWith("/usr/")) {
         isolated << "--ro-bind" << executable << "/tmp/cooler-cli";

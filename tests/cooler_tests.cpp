@@ -200,7 +200,8 @@ private slots:
         QVERIFY(write(codex, "#!/bin/sh\n"
             "sleep 0.2\ncase \"$*\" in\n"
             "  *MissingImage*) exit 0 ;;\n"
-            "  *lcd.png*) mkdir -p \"$HOME/.codex/generated_images/job\"; printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > \"$HOME/.codex/generated_images/job/result.png\" ;;\n"
+            "  *QuotaImage*) printf '%s' 'Image generation usage limit reached' ;;\n"
+            "  *'$imagegen'*lcd.png*) mkdir -p \"$HOME/.codex/generated_images/job\"; printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12NgYPgPAAEDAQDZqt2zAAAAAElFTkSuQmCC' | base64 -d > \"$HOME/.codex/generated_images/job/result.png\" ;;\n"
             "  *) printf '%s' '{\"sensor\":\"gpu\",\"background\":\"#101010\",\"track\":\"#555555\",\"start\":\"#0088ff\",\"end\":\"#45aaff\"}' ;;\n"
             "esac\n"));
         for (const auto &binary : {omarchy, codex})
@@ -261,6 +262,8 @@ private slots:
         QVERIFY(!backend.lcdMediaAnimated());
         QVERIFY(!backend.lcdMedia().isEmpty());
         QVERIFY(backend.savedGifs().isEmpty());
+        backend.generateLcd("image", "QuotaImage");
+        QTRY_COMPARE(backend.status(), QString("aiImageLimit"));
     }
 
     void framesLcdMediaAndRecognizesGiphyLinks() {

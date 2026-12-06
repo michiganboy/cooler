@@ -166,5 +166,7 @@
   "Uses your Omarchy agent’s image tools.": "Bruger din Omarchy-agents billedværktøjer.",
   "Reading overlay": "Visning af målinger",
   "No overlay": "Ingen målinger",
-  "Image with readings": "Billede med målinger"
+  "Image with readings": "Billede med målinger",
+  "The agent reported a usage limit. Try again after it resets.": "Agenten nåede sin brugsgrænse. Prøv igen efter nulstilling.",
+  "The selected agent reported that its image tool is unavailable for this session.": "Den valgte agent meldte, at billedværktøjet ikke er tilgængeligt i denne session."
 }
